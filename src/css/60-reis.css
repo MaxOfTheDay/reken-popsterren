@@ -75,10 +75,7 @@
        onder de kop: drie bijna-gelijke nachten naast elkaar zijn op een
        bureaublad drie vlakken met een rand. */
     background-color: rgb(var(--nacht-1-rgb));
-    overscroll-behavior-y: contain;
-    scrollbar-width: none;
   }
-  #screen-journey::-webkit-scrollbar { display: none; }
   /* Geen padding-bottom van .screen.hub: de baan draagt zijn eigen ruimte onder de
      eerste bestemming (zie REIS.onder). Alleen de veilige zone van het toestel komt
      er nog bij -- die hoort niet in de baan zelf, want dan zou hij meetellen in de
