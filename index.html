@@ -5810,6 +5810,20 @@
 
 
 
+
+  .world-frame.art-laadt, .world-frame.art-komt {
+    background-image: radial-gradient(120% 40% at 50% 103%, var(--w-glow), transparent 66%),
+      linear-gradient(180deg, var(--w-sky) 0%, var(--w-deep) 100%);
+  }
+  .world-frame.art-komt::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: var(--w-art) 50% 50% / cover no-repeat;
+    animation: art-komt-op var(--art-komt, 0ms) ease-out both;
+  }
+  @keyframes art-komt-op { from { opacity: 0; } }
+
+
+
   #screen-map:has(.world-frame:not(.no-art)) .map-sky,
   #screen-map:has(.world-frame:not(.no-art)) .map-ground { display: none; }
 
@@ -21899,9 +21913,50 @@ function smoothPath(ps, stukken) {
 
 
 
+
+
+
+
 function applyWorldArt(el, world) {
   el.style.setProperty('--w-art', world.art ? `url("${world.art}")` : 'none');
   el.classList.toggle('no-art', !world.art);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const ART_OPKOMST = { vlot: 120, duur: 260 };
+function kaartArtOpkomst(frame, src) {
+  if (!src) return;
+  const beeld = new Image();
+  beeld.src = src;
+  ART_GEHAALD.add(src);
+  if (beeld.complete && beeld.naturalWidth) return;
+  frame.classList.add('art-laadt');
+  const begin = performance.now();
+  const klaar = beeld.decode ? beeld.decode()
+    : new Promise((ja, nee) => { beeld.onload = ja; beeld.onerror = nee; });
+  klaar.then(() => {
+    if (!frame.isConnected) return;
+    frame.classList.remove('art-laadt');
+    if (motionOff() || performance.now() - begin < ART_OPKOMST.vlot) return;
+    frame.style.setProperty('--art-komt', ART_OPKOMST.duur + 'ms');
+    frame.classList.add('art-komt');
+    setTimeout(() => frame.classList.remove('art-komt'), ART_OPKOMST.duur + 60);
+  }, () => { frame.classList.remove('art-laadt'); ART_GEHAALD.delete(src); });
 }
 
 
@@ -23040,6 +23095,7 @@ function renderTourMap(travelFrom) {
   const frame = document.createElement('div');
   frame.className = 'world-frame';
   applyWorldArt(frame, shown.world);
+  kaartArtOpkomst(frame, shown.world.art);
   applyWorldTheme(frame, shown.world);
 
 
@@ -31936,6 +31992,18 @@ function openNewStar(from, base) {
   if (Object.keys(db.profiles).length >= MAX_PROFILES) return;
   sndClick();
   newStarReturn = from || 'profile';
+
+
+
+
+
+
+  naDeRust(() => {
+    const w = worldForIndex(0), art = w && w.world && w.world.art;
+    if (!art) return;
+    preloadArt(art);
+    if (innerWidth > innerHeight) preloadArt(wereldKleinPad(art));
+  });
 
 
 

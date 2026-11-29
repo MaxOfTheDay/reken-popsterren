@@ -2235,10 +2235,51 @@ function smoothPath(ps, stukken) {
    het zegt dat deze wereld géén tekening heeft, en daar hangt aan vast dat de
    gedeelde wolkjes en het voetlicht van de app wél mogen meedoen (zie de
    :has()-regel eronder). Een wereld die zijn tekening nog staat af te wachten
-   krijgt die er dus niet één tel bij om ze meteen weer kwijt te raken. */
+   krijgt die er dus niet één tel bij om ze meteen weer kwijt te raken.
+
+   Eén ding doen de lagen niet: een tekening die nog binnenkomt, tekent de browser
+   zoals hij binnenkomt -- van boven naar beneden, de bovenste helft eerst. Op de
+   wereldkaart, het grootste vlak van de app, zie je dat; zie kaartArtOpkomst. */
 function applyWorldArt(el, world) {
   el.style.setProperty('--w-art', world.art ? `url("${world.art}")` : 'none');
   el.classList.toggle('no-art', !world.art);
+}
+/* = Een te late kaarttekening komt op
+   Staat de tekening van de wereldkaart nog niet in het geheugen als de kaart
+   opengaat -- de allereerste keer, of op een nieuw toestel na Overzetten of
+   Terugzetten -- dan liet de kaart hem binnenkomen zoals hij binnenkwam: eerst een
+   tel alleen het verloop, dan de bovenste helft van de tekening, dan de rest.
+
+   Nu blijft de tekening weg (.art-laadt: alleen de twee verlooplagen) tot hij
+   helemaal binnen en uitgepakt is, en komt hij dan in één keer op (.art-komt).
+   Is hij er binnen ART_OPKOMST.vlot, dan gaat hij er gewoon meteen in, zonder
+   opkomen: dat is een terugkerend kind wiens tekening uit de cache van de schijf
+   komt, en die hoort geen vervaging te zien bij elke start.
+
+   Het voorkomen staat elders: een tekening hoort er al te zijn vóór de kaart
+   opengaat (zie preloadArt en zijn buren, en openNewStar voor een nieuwe ster).
+   Dit is het vangnet voor als dat niet lukte. Een mislukte tekening haalt de
+   klasse ook weg: dan staat het kader er zoals altijd, met zijn verloop.
+   test:flits kijkt het na (zaak "eerste kaart"). */
+const ART_OPKOMST = { vlot: 120, duur: 260 };
+function kaartArtOpkomst(frame, src) {
+  if (!src) return;
+  const beeld = new Image();
+  beeld.src = src;
+  ART_GEHAALD.add(src);
+  if (beeld.complete && beeld.naturalWidth) return;   // in het geheugen: tekent meteen heel
+  frame.classList.add('art-laadt');
+  const begin = performance.now();
+  const klaar = beeld.decode ? beeld.decode()
+    : new Promise((ja, nee) => { beeld.onload = ja; beeld.onerror = nee; });
+  klaar.then(() => {
+    if (!frame.isConnected) return;
+    frame.classList.remove('art-laadt');
+    if (motionOff() || performance.now() - begin < ART_OPKOMST.vlot) return;
+    frame.style.setProperty('--art-komt', ART_OPKOMST.duur + 'ms');
+    frame.classList.add('art-komt');
+    setTimeout(() => frame.classList.remove('art-komt'), ART_OPKOMST.duur + 60);
+  }, () => { frame.classList.remove('art-laadt'); ART_GEHAALD.delete(src); });
 }
 /* De sfeer van een wereld als CSS-variabelen, één keer op het kader gezet. Elk
    onderdeel leest daarna var(--w-...) en weet dus niet in wélke wereld het staat

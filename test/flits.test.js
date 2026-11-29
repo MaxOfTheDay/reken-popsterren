@@ -14,6 +14,11 @@
  *      eerst zichtbaar wordt, staat de som er al en is hij nog maar aan het
  *      begin van zijn opkomst -- niet halverwege, zoals toen het opbouwen in
  *      hetzelfde beeldje viel als de start van de animatie (naOpbouw).
+ *   D  de eerste kaart staat er heel: wie een nieuwe ster maakt, heeft de
+ *      tekening van haar eerste wereld al onderweg vóór Klaar (openNewStar), en
+ *      een kaarttekening die tóch te laat is wordt nooit half getekend -- op
+ *      geen enkel beeldje staat hij in beeld terwijl hij nog niet binnen is
+ *      (kaartArtOpkomst). Een vertraagde server hieronder speelt het trage net.
  *
  * Headless verft snel, dus een overgang die tóch in één taak bouwt en beweegt
  * valt hier niet altijd om. Wat wel altijd omvalt is de vorm: de som die er bij
@@ -24,7 +29,7 @@
  * Draaien:
  *   npm run test:flits        (of: npm test voor alle suites)
  */
-const { launch, cacheFonts, APP_URL } = require('./browser');
+const { launch, cacheFonts, rust, APP_URL } = require('./browser');
 const { check, klaar } = require('./meld')('flits');
 
 const TELEFOON = { width: 390, height: 844 };
@@ -154,6 +159,76 @@ const TELEFOON = { width: 390, height: 844 };
   const kaart = await page.evaluate(() => { window.__kaart.aan = false; return window.__kaart; });
   check(kaart.beeldjes > 30, 'B · de meting liep echt', JSON.stringify(kaart));
   check(kaart.min > 0.9, 'B · tussen twee vragen blijft de kaart van de som staan', JSON.stringify(kaart));
+
+  await ctx.close();
+
+  /* ---- D · de eerste kaart staat er heel ---- */
+  {
+    // Een verse ster langs de echte weg: het formulier opent, en vóór Klaar is de
+    // tekening van wereld 1 al aangevraagd.
+    const { ctx: c1, page: p1 } = await nieuw();
+    await p1.goto(APP_URL);
+    await p1.evaluate(() => localStorage.clear());
+    await p1.reload();
+    await p1.waitForSelector('.leeg-knop');
+    await p1.click('.leeg-knop');
+    await p1.waitForFunction(() => ART_GEHAALD.has(WORLDS[0].art), null, { timeout: 3000 }).catch(() => {});
+    const vooraf = await p1.evaluate(() => ({ actief: (document.querySelector('.screen.active') || {}).id,
+      gehaald: ART_GEHAALD.has(WORLDS[0].art) }));
+    check(vooraf.actief === 'screen-newstar' && vooraf.gehaald,
+      'D · het formulier van een nieuwe ster haalt wereld 1 al op, vóór Klaar', JSON.stringify(vooraf));
+    await c1.close();
+
+    // Een tekening die te laat komt: een server die er 900 ms over doet. Per
+    // beeldje: staat de tekening in beeld (geen .art-laadt), dan moet hij binnen zijn.
+    const http = require('http');
+    const fs = require('fs');
+    const pad = require('path');
+    const bestand = fs.readFileSync(pad.resolve(__dirname, '..', 'assets/world/muziek-map.webp'));
+    const server = http.createServer((req, res) => setTimeout(() => {
+      res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'no-store' });
+      res.end(bestand);
+    }, 900));
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const traag = `http://127.0.0.1:${server.address().port}/traag-map.webp`;
+    const { ctx: c2, page: p2 } = await nieuw();
+    await p2.goto(APP_URL);
+    await p2.evaluate(() => {
+      localStorage.setItem('rekenPopsterren_v1', JSON.stringify({ sound: false, haptics: false, schemaV: 3,
+        profiles: { p1: defaultProfile('Roos', 'dress_roze') } }));
+    });
+    await p2.reload();
+    await rust(p2);
+    await p2.evaluate(src => {
+      WORLDS[0].art = src;
+      window.__art = { half: 0, beeldjes: 0, laadt: 0, komt: 0, aan: true };
+      const stap = () => {
+        if (!window.__art.aan) return;
+        const f = document.querySelector('#screen-map.active .world-frame');
+        if (f) {
+          window.__art.beeldjes++;
+          if (f.classList.contains('art-laadt')) window.__art.laadt++;
+          else {
+            const b = new Image(); b.src = src;
+            if (!(b.complete && b.naturalWidth)) window.__art.half++;
+          }
+          if (f.classList.contains('art-komt')) window.__art.komt++;
+        }
+        requestAnimationFrame(stap);
+      };
+      requestAnimationFrame(stap);
+      selectProfile('p1');
+    }, traag);
+    await p2.waitForTimeout(2200);
+    const art = await p2.evaluate(() => { window.__art.aan = false;
+      const f = document.querySelector('#screen-map .world-frame');
+      return Object.assign({ eind: f && f.className }, window.__art); });
+    check(art.beeldjes > 30 && art.laadt > 0, 'D · de meting liep, en de kaart wachtte op de late tekening', JSON.stringify(art));
+    check(art.half === 0, 'D · een te late kaarttekening staat nooit half in beeld', JSON.stringify(art));
+    check(art.komt > 0 && !/art-laadt/.test(art.eind), 'D · en daarna komt hij op en blijft hij staan', JSON.stringify(art));
+    await c2.close();
+    server.close();
+  }
 
   check(pageErrors.length === 0, 'geen fouten in de pagina', pageErrors.slice(0, 3).join(' | '));
   await browser.close();

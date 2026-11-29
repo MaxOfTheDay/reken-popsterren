@@ -1436,6 +1436,20 @@
       radial-gradient(120% 40% at 50% 103%, var(--w-glow), transparent 66%),
       linear-gradient(180deg, var(--w-sky) 0%, var(--w-deep) 100%);
   }
+  /* Een tekening die nog binnenkomt: alleen de twee verlooplagen, tot hij heel is,
+     en dan komt hij in één keer op in een laag eronder (zie kaartArtOpkomst). Een
+     ::before met position: absolute komt vóór de kinderen, dus de weg, de haltes en
+     zij staan er gewoon bovenop. */
+  .world-frame.art-laadt, .world-frame.art-komt {
+    background-image: radial-gradient(120% 40% at 50% 103%, var(--w-glow), transparent 66%),
+      linear-gradient(180deg, var(--w-sky) 0%, var(--w-deep) 100%);
+  }
+  .world-frame.art-komt::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: var(--w-art) 50% 50% / cover no-repeat;
+    animation: art-komt-op var(--art-komt, 0ms) ease-out both;   /* duur: ART_OPKOMST */
+  }
+  @keyframes art-komt-op { from { opacity: 0; } }
   /* Heeft een wereld een eigen tekening, dan brengt die zijn eigen lucht en grond
      mee: de gedeelde wolkjes en het voetlicht van de app zouden er dan dwars
      doorheen lopen. */

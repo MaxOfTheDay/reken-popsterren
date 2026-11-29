@@ -11,6 +11,18 @@ function openNewStar(from, base) {
   if (Object.keys(db.profiles).length >= MAX_PROFILES) return;
   sndClick();
   newStarReturn = from || 'profile';
+  /* Klaar brengt haar meteen naar de kaart van haar eerste wereld, en die tekening
+     is het zwaarste plaatje van de app. Een nieuwe ster tikt nooit een sterretegel
+     aan (dáár gaat hij anders vooruit, zie preloadArt), dus zonder dit begon hij
+     pas ná Klaar binnen te komen: op een eerste bezoek stond de kaart dan een tel
+     of twee leeg. Het formulier invullen duurt altijd langer dan dat bestand.
+     Liggend ook het kleine kaartje: dat is de onscherpe rand naast de kaart. */
+  naDeRust(() => {
+    const w = worldForIndex(0), art = w && w.world && w.world.art;
+    if (!art) return;
+    preloadArt(art);
+    if (innerWidth > innerHeight) preloadArt(wereldKleinPad(art));
+  });
   /* De kop zegt wat je aantikte. Op het lege beginscherm is dat de gouden
      "Maak je ster"; overal anders (de pil onder de tegels, de rij in Voor ouders)
      staat er "Nieuwe ster". */
