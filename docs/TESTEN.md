@@ -9,15 +9,15 @@ werkelijk draait. Er staan twee soorten naast elkaar.
 
 | soort | draait in | wat het bewijst | kosten |
 |---|---|---|---|
-| **keuring** (`inhoud`, `kern`, `saves`, `kleedkamer`) | Node, zonder browser | de regels en de tabellen: voortgang, beloningen, opslag, catalogus, configuratie | ± 2 seconden, geen installatie |
-| **browsertests** (de rest) | echte Chromium via Playwright | wat een kind ziet en tikt: schermen, animaties, spelverloop | alles samen ± een kwartier, vereist `npm install` |
+| **keuring** (`inhoud`, `kern`, `saves`, `kleedkamer`) | Node, zonder browser | de regels en de tabellen: voortgang, beloningen, opslag, catalogus, configuratie | seconden, geen installatie |
+| **browsertests** (de rest) | echte Chromium via Playwright | wat een kind ziet en tikt: schermen, animaties, spelverloop | minuten, vereist `npm install` |
 
 ## Draaien
 
 ```sh
 npm run check      # alleen de snelle keuring -- geen browser, geen npm install nodig
-npm test           # alles: eerst de keuring, daarna de browsertests, drie tegelijk (± 5 minuten)
-TEGELIJK=1 npm test  # één voor één, zoals vroeger (± een kwartier)
+npm test           # alles: eerst de keuring, daarna de browsertests, drie tegelijk
+TEGELIJK=1 npm test  # één voor één, zoals vroeger
 ```
 
 `npm test`, `npm run test:snel` (hetzelfde) en de knop Publiceren in de studio
@@ -796,3 +796,19 @@ kop van elk testbestand.
 
 Een gebroken controle is een vraag, geen verbod: als een regel bewúst verandert,
 verandert de test mee -- maar dan wel als losse, zichtbare stap in dezelfde commit.
+
+## Als er iets live kapot is: terugdraaien
+
+Een uitgave terugdraaien is de PR terugdraaien, niets meer:
+
+1. Op GitHub, in de PR die het stuk maakte: **Revert**. Dat maakt een nieuwe PR
+   die precies die wijziging ongedaan maakt.
+2. Laat de keuring erop groen worden en merge hem, zoals elke andere PR.
+3. De site staat er na de deploy weer zoals ervoor. Het spel haalt zijn schil
+   netwerk-eerst op (`sw.js`), dus bij de volgende start van de app krijgt elk
+   toestel de teruggedraaide versie; bewaarde sterren blijven staan.
+
+Botst de revert (er kwam al iets bovenop), draai dan main in een tak terug met
+`git revert <merge-commit> -m 1`, `npm run bouw`, en open daar een PR van. Welke
+versie er live staat zie je aan `versie.txt` op de site: dat is dezelfde afdruk
+als in de foutmeldingen, en `git log -S <afdruk> -- versie.txt` vindt de commit.

@@ -42,7 +42,7 @@ npm run snelkoppeling          # zet er een icoontje voor op je bureaublad
 npm run bouw                   # src/ -> het scriptblok van index.html
 open index.html                # het spel, zonder meer
 npm install                    # alleen nodig voor de browsertests
-npm run check                  # de keuringen (Node, ± 2 seconden)
+npm run check                  # de keuringen (Node, seconden)
 npm test                       # alles, inclusief echte Chromium (minuten)
 npm run preview                # dezelfde server, zonder zelf een venster te openen
 npm run merk                   # de merkbestanden opnieuw uit hun meesters

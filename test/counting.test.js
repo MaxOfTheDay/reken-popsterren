@@ -575,21 +575,28 @@ function check(ok, label, detail) {
       stemOpnieuwKiezen(); _voices = [];
       let klaar = 0;
       speak('Hoeveel zie je?', { onEnd: () => klaar++ });
+      /* Wachten op het einde van de zin, niet op een vaste tel: elke afloop hier
+         (goed, opnieuw met een andere stem, geweigerd) eindigt met één onEnd.
+         Met een vaste 200 ms viel dit op een drukke GitHub-machine soms net te
+         vroeg (november 2026, twee keer pas bij de tweede kans). Daarna nog
+         `wacht` ms, zodat een zin te veel wél in het log komt. */
+      const tot = Date.now() + 3000;
+      while (!klaar && Date.now() < tot) await new Promise(t => setTimeout(t, 10));
       await new Promise(t => setTimeout(t, wacht));
       return { log, klaar, kaal: stemKaal };
     };
-    r.fout = await ronde(u => u.voice ? 'fout' : 'goed', 200);
+    r.fout = await ronde(u => u.voice ? 'fout' : 'goed', 60);
     // het toestel weigert ook zonder keuze: de 🔊 wordt een 🔇, en terug zodra er weer iets klinkt
     const knop = document.getElementById('btn-replay');
-    r.alles = await ronde(() => 'fout', 200);
+    r.alles = await ronde(() => 'fout', 60);
     r.alles.knop = knop.textContent; r.alles.stuk = knop.classList.contains('stuk');
-    const r2 = await ronde(() => 'goed', 200);
+    const r2 = await ronde(() => 'goed', 60);
     r.terug = { knop: knop.textContent, stuk: knop.classList.contains('stuk'), log: r2.log };
-    r.weiger = await ronde(() => 'weiger', 200);
-    r.goed = await ronde(() => 'goed', 200);
+    r.weiger = await ronde(() => 'weiger', 60);
+    r.goed = await ronde(() => 'goed', 60);
     // twee Nederlandse stemmen: weigert de Vlaamse, dan de stem voor Nederland -- niet meteen kaal
     speechSynthesis.getVoices = () => [{ lang: 'nl_BE', name: 'Vlaams' }, { lang: 'nl_NL', name: 'Nederlands' }];
-    r.ander = await ronde(u => u.voice && u.voice.lang === 'nl_BE' ? 'fout' : 'goed', 200);
+    r.ander = await ronde(u => u.voice && u.voice.lang === 'nl_BE' ? 'fout' : 'goed', 60);
     Object.assign(speechSynthesis, { speak: echt.speak, getVoices: echt.getVoices });
     window.SpeechSynthesisUtterance = echt.U;
     stemOpnieuwKiezen(); _voices = []; refreshVoices();

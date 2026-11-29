@@ -12,7 +12,7 @@
  *      bij de eerste fout stoppen -- valt die om, dan zegt de rest niets.
  *   2. de rest, een paar tegelijk. Een browsersuite gebruikt de processor een
  *      paar procent van de tijd en staat de rest te wachten op een animatie, dus
- *      tegelijk draaien scheelt bijna evenredig (± 5 minuten in plaats van 12+).
+ *      tegelijk draaien scheelt bijna evenredig.
  *   3. wat daar omviel nog één keer, nu alléén. De suites meten op enkele
  *      beeldjes, en op een drukke machine kan een overgang een beeldje te laat
  *      zijn. Valt hij alleen óók om, dan is het een echte fout; slaagt hij

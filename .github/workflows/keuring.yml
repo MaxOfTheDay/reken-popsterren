@@ -4,7 +4,7 @@
 # drukt, of als Claude ze draaide. Een push met de hand of een bewerking op
 # GitHub zelf werd door niemand nagekeken. Dit is dat vangnet.
 #
-#   keuring   npm run check: de vier Node-suites (± 2 s) plus de vraag of
+#   keuring   npm run check: de vier Node-suites (seconden) plus de vraag of
 #             index.html gelijkloopt met src/ (zaak H) -- geen npm install nodig
 #             plus de ontvanger van Overzetten (worker/overzetten.js, kaal Node)
 #             en bij een PR: is er een bestaande tekening vervangen zonder dat
@@ -26,6 +26,9 @@
 #             zegt welke controle wiebelde. Zonder die tweede kans gaf één
 #             beeldje te laat op een drukke GitHub-machine een rode PR en een
 #             mail "run failed", terwijl de code goed was.
+#   klaar     wacht op keuring en alle browserjobs, en is rood als er één rood
+#             was. Dit is de ene controle die main als verplicht heeft staan:
+#             een lijst van zeventien jobnamen zou bij elke nieuwe suite breken.
 #   beelden  alleen bij een PR: dezelfde schermen voor (main) en na (deze PR),
 #             naast elkaar gelegd (test/shots.js --vast, test/beeldverschil.js).
 #             Blokkeert niets; de lijst staat in de samenvatting van de job en
@@ -37,12 +40,22 @@
 # die samenvoeging is in de PR al door een browser gegaan. Een push met de hand
 # naar main krijgt de hele ronde. Een nieuwe push op dezelfde PR-tak breekt de
 # vorige ronde af -- die keurt een versie die niemand meer gaat mergen.
+# De machine staat vast (ubuntu-26.04), net als Playwright in package.json: de
+# suites meten op het beeldje en beelden vergelijkt pixels, dus een ander
+# systeem hoort een eigen PR te zijn en niet ongemerkt mee te komen met
+# ubuntu-latest. inhoud zaak X kijkt het na; de voorraadsleutel van Chromium
+# noemt de machine, zodat een nieuwe machine ook een verse browser krijgt.
 name: keuring
 
 on:
   pull_request:
   push:
     branches: [main]
+
+# Niets in deze ronde schrijft naar de repo; de deploy (als die er is) vraagt
+# zelf om meer.
+permissions:
+  contents: read
 
 concurrency:
   group: keuring-${{ github.ref }}
@@ -51,12 +64,12 @@ concurrency:
 
 jobs:
   keuring:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm run check
@@ -77,7 +90,11 @@ jobs:
         include:
           - { suite: sterren, bestand: profiles }
           - { suite: schuiven, bestand: schuiven }
-          - { suite: robuust, bestand: robuust }
+          # robuust is de langste suite en bepaalde alleen hoe lang elke PR
+          # wachtte; hij draait in twee helften (ZAKEN, zie test/robuust.test.js).
+          # inhoud zaak X kijkt na dat de helften samen elke zaak draaien.
+          - { suite: robuust-1, bestand: robuust, zaken: ABCH }
+          - { suite: robuust-2, bestand: robuust, zaken: DEFG }
           - { suite: vlucht, bestand: vlucht }
           # de telmodus: de enige plek waar de stem nagemeten wordt
           - { suite: tellen, bestand: counting }
@@ -98,10 +115,10 @@ jobs:
           - { suite: beloning, bestand: beloning }
           - { suite: studio, bestand: studio }
     name: browser (${{ matrix.suite }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
@@ -112,25 +129,40 @@ jobs:
       - id: pw
         run: echo "versie=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
       - id: pwvoorraad
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.versie }}
+          key: playwright-ubuntu-26.04-${{ steps.pw.outputs.versie }}
       - if: steps.pwvoorraad.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       # de browser lag er al; alleen de systeembibliotheken nog (uit Ubuntu, niet van Playwright)
       - if: steps.pwvoorraad.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       - run: node test/alles.js ${{ matrix.bestand }}
+        env:
+          ZAKEN: ${{ matrix.zaken }}
+
+  klaar:
+    if: always()
+    needs: [keuring, browser]
+    runs-on: ubuntu-26.04
+    steps:
+      # overgeslagen (browser bij een merge op main) telt als goed, rood of afgebroken niet
+      - run: |
+          echo "keuring: ${{ needs.keuring.result }}, browser: ${{ needs.browser.result }}"
+          case "${{ needs.keuring.result }}/${{ needs.browser.result }}" in
+            success/success|success/skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac
 
   beelden:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
@@ -141,10 +173,10 @@ jobs:
       - id: pw
         run: echo "versie=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
       - id: pwvoorraad
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.versie }}
+          key: playwright-ubuntu-26.04-${{ steps.pw.outputs.versie }}
       - if: steps.pwvoorraad.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       # de browser lag er al; alleen de systeembibliotheken nog (uit Ubuntu, niet van Playwright)
@@ -156,7 +188,7 @@ jobs:
       - run: node test/shots.js na --vast
       - run: node test/beeldverschil.js shots/voor shots/na shots/verschil
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: beeldverschil
           path: shots/verschil

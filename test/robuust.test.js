@@ -103,6 +103,13 @@ const RUST_MAG = {
 };
 const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|installeer|oz-|set-over|set-mail|over-hint|naarOver|app-knop|alsapp|speel-als|set-beginscherm/i;
 
+/* ZAKEN=ABC draait alleen die zaken. De CI splitst robuust zo over twee jobs:
+   het is de langste suite, en hij alleen bepaalde hoe lang elke PR wachtte.
+   Welke zaken er zijn, lezen inhoud zaak X en keuring.yml uit de koppen
+   "---- A ·" hieronder; samen moeten de jobs ze allemaal draaien. */
+const ZAKEN = (process.env.ZAKEN || '').toUpperCase().replace(/[^A-Z]/g, '');
+const doe = letter => !ZAKEN || ZAKEN.includes(letter);
+
 (async () => {
   const browser = await launch();
   const fouten = [];
@@ -122,7 +129,7 @@ const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|
   }
 
   /* ---- A · de tik komt eerst ---- */
-  {
+  if (doe('A')) {
     const { ctx, page } = await nieuw(TABLET);
     const STANDEN = [
       ['profile', ''], ['map', '&screen=map'], ['reis', '&screen=reis'], ['game', '&screen=game'],
@@ -205,7 +212,7 @@ const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|
   }
 
   /* ---- B · wie vertrekt, neemt geen tikken meer aan ---- */
-  {
+  if (doe('B')) {
     const { ctx, page } = await nieuw();
     for (const wacht of [0, 60, 150]) {
       await page.goto(APP_URL + '&demo&star=p1');
@@ -230,7 +237,7 @@ const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|
   }
 
   /* ---- C · tikstormen ---- */
-  {
+  if (doe('C')) {
     const { ctx, page } = await nieuw();
     let zaad = 7;
     const rnd = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
@@ -280,7 +287,7 @@ const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|
   }
 
   /* ---- D · offline na het allereerste bezoek ---- */
-  {
+  if (doe('D')) {
     const wortel = path.resolve(__dirname, '..');
     const SOORT = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp',
       '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
@@ -329,7 +336,7 @@ const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|
   }
 
   /* ---- E · geen zware waas onder wat beweegt ---- */
-  for (const maat of [TELEFOON, { width: 1280, height: 800 }]) {
+  if (doe('E')) for (const maat of [TELEFOON, { width: 1280, height: 800 }]) {
     const { ctx, page } = await nieuw(maat);
     for (const scherm of ['map', 'reis', 'game', 'end', 'dress', 'tro', 'ouders']) {
       await page.goto(APP_URL + '&demo&star=p1&wereld=5&stand=halverwege&screen=' + scherm);
@@ -359,7 +366,7 @@ const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|
   }
 
   /* ---- F · snel tikken telt ---- */
-  {
+  if (doe('F')) {
     const { ctx, page } = await nieuw();
     const cdp = await ctx.newCDPSession(page);
     const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
@@ -423,7 +430,7 @@ const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|
   }
 
   /* ---- G · elke andere knop telt net zo ---- */
-  {
+  if (doe('G')) {
     const { ctx, page } = await nieuw();
     const cdp = await ctx.newCDPSession(page);
     const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
@@ -511,7 +518,7 @@ const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|
   }
 
   /* ---- H · een scherm in rust doet niets ---- */
-  {
+  if (doe('H')) {
     const { ctx, page } = await nieuw();
     // elke setInterval die nog loopt, bijhouden
     await ctx.addInitScript(() => {
