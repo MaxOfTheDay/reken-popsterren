@@ -1470,6 +1470,26 @@ zaak('X', () => {
   check(!mist.length, 'X · elke suite draait ook op GitHub (zet hem in de matrix van keuring.yml)', mist.join(', '));
   const pw = (pkg.devDependencies || {}).playwright || '';
   check(/^\d+\.\d+\.\d+$/.test(pw), 'X · Playwright staat op een vaste versie, zonder ^ of ~', pw);
+  // De machine staat net zo vast: elke job op hetzelfde genoemde systeem, en de
+  // voorraad van Chromium noemt dat systeem (een nieuwe machine = een verse browser).
+  const machines = [...yml.matchAll(/runs-on:\s*(\S+)/g)].map(m => m[1]);
+  const machine = machines[0] || '';
+  check(machines.length && machines.every(m => m === machine) && /^ubuntu-\d+\.\d+$/.test(machine),
+    'X · elke job draait op één vaste machine (ubuntu-<versie>, niet ubuntu-latest)', machines.join(', '));
+  const sleutels = [...yml.matchAll(/key:\s*playwright-(\S+?)-\$\{\{/g)].map(m => m[1]);
+  check(sleutels.length && sleutels.every(k => k === machine), 'X · de voorraadsleutel van Chromium noemt de machine', sleutels.join(', '));
+  // Een suite die in stukken draait (zaken: in de matrix): samen draaien de
+  // stukken elke zaak die de suite heeft (de koppen "/* ---- A ·").
+  const perBestand = {};
+  for (const m of yml.matchAll(/bestand:\s*([\w-]+)\s*,\s*zaken:\s*([A-Z]+)/g)) (perBestand[m[1]] = perBestand[m[1]] || []).push(m[2]);
+  for (const [bestand, stukken] of Object.entries(perBestand)) {
+    const bron = fs.readFileSync(path.join(WORTEL, 'test', bestand + '.test.js'), 'utf8');
+    const alle = [...bron.matchAll(/\/\* ---- ([A-Z]) ·/g)].map(m => m[1]);
+    const gedekt = new Set(stukken.join(''));
+    const mis = alle.filter(z => !gedekt.has(z));
+    check(alle.length && !mis.length, `X · ${bestand} in stukken: samen draaien ze elke zaak`, 'niet in de matrix: ' + mis.join(''));
+    check(stukken.join('').length === gedekt.size, `X · ${bestand} in stukken: geen zaak twee keer`, stukken.join(' + '));
+  }
 });
 
 /* Y · WACHTEN OP RUST, NIET OP DE KLOK. Na een goto of reload komt het scherm

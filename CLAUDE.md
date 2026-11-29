@@ -16,8 +16,8 @@ zonder iets stuk te maken.
 ```sh
 npm run studio     # de gewone manier van werken — http://localhost:8099/studio
 npm run bouw       # src/ -> het stijl- en scriptblok van index.html. Na élke wijziging
-npm run check      # de keuring: ± 2 seconden, kaal Node, géén npm install nodig
-npm test           # alles, inclusief echte Chromium — ± 5 minuten, vereist npm install
+npm run check      # de keuring: seconden, kaal Node, géén npm install nodig
+npm test           # alles, inclusief echte Chromium — minuten, vereist npm install
 open index.html    # het spel zelf, zonder meer
 ```
 
@@ -163,7 +163,7 @@ en waarop je het vindt:
 | `src/10-feestjes.js` | de **gedeelde feestjes**: `motionOff`, toast, praise, confetti, sparkle, danspasjes, confirm/notice. Wat élk scherm mag gebruiken om te zeggen dat er iets gebeurd is |
 | `src/12-emoji.js` | **emoji op elk toestel**: meet één keer hoe dit toestel emoji tekent, zet ze op Windows terug in het midden en wisselt wat een oud toestel niet kent voor een reserve (`EMOJI_RESERVE`) |
 | `src/15-kaart-en-weg.js` | de **vormleer van de wereldkaart**: haltes, de weg erlangs, het streeppatroon, `ZONE`, `showWorld`. Rekent in procenten van de tekening en kent geen scherm. De kaart, de reis én de wereldstudio leunen erop |
-| `src/17-kaartstand.js` | de **kaartstand**: vijftien namen die zeggen waar de kaart naar kijkt (`viewWorldIdx`), wat de eerstvolgende opbouw moet doen (`pendingTravel`, `reisDoel`, `kaartFocus`, `netAf`) en wat er nu loopt (`overgangBezig`, `vluchtOp`, `wereldReisOp`). Begin hier als je aan een overgang werkt |
+| `src/17-kaartstand.js` | de **kaartstand**: de namen die zeggen waar de kaart naar kijkt (`viewWorldIdx`), wat de eerstvolgende opbouw moet doen (`pendingTravel`, `reisDoel`, `kaartFocus`, `netAf`) en wat er nu loopt (`overgangBezig`, `vluchtOp`, `wereldReisOp`). Begin hier als je aan een overgang werkt |
 | `src/20-gegevens.js` | **het spel** begint hier: bovenaan de inhoudsopgave van álle secties tot en met `80-start.js`, met het bestand waar elk in staat. Daaronder de tabellen: `ITEMS`, `WORLDS` (het machinale blok), `wereldControle` |
 | `src/25-kern.js` | de regels zonder scherm: de voortgang, wereldbeloningen, podia, `TROPHIES`, de opslag |
 | `src/30-zintuigen.js` | trillen, geluid, de stem, de pop tekenen |
