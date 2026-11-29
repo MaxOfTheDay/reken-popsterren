@@ -94,12 +94,11 @@ npm run studio      -> Werelden -> + Nieuwe wereld
 6. **Publiceren**: stap 4 zegt wat er nog mis is, met een link naar de stap die
    het oplost, en laat de kaart zien zoals een kind hem ziet. *🚀 Publiceer* zet
    de wereld op uitgebracht, slaat hem op in `src/`, keurt, legt vast op een eigen
-   tak, pusht, voegt main in die tak, bouwt, draait alle tests en schuift dan pas
-   main naar de tak. Bewoog main intussen, dan doet hij dat één keer opnieuw. Daarna
-   staat de studio op de nieuwste main. Zonder playwright (`npm install` +
-   `npx playwright install chromium`) stopt hij na het pushen en wacht de wereld
-   op een merge. De oude losse stappen (*Opslaan in het project*, *Vastleggen*,
-   *⇡ Push voor een PR*) staan nog onder *⋯ Meer*.
+   tak, pusht en maakt er een PR van met auto-merge aan. De keuring op GitHub
+   draait daar alle tests; is die groen, dan merget GitHub hem zelf en staat hij
+   een paar minuten later live. De studio duwt main nooit zelf. De oude losse
+   stappen (*Opslaan in het project*, *Vastleggen*, *⇡ Naar GitHub (PR)*) staan
+   nog onder *⋯ Meer*.
    Opslaan weigert zolang er iets is wat een kind nu zou merken. Een wereld die
    niet uitgebracht is mag wel mee naar main (met de losse stappen): hij
    reserveert zijn levelnummers en blijft voor kinderen dicht.

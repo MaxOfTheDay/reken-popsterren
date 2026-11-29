@@ -881,12 +881,12 @@ function tekenConceptChip() {
                  -> Vastleggen: een commit op je tak, na de snelle keuring. Sta je
                     op main, dan komt er een tak onder (zie versie.vastleggen)
      3 online    je tak tegenover main -- en main is wat op de telefoon staat.
-                 -> Publiceren: alle tests, dan samenvoegen en pushen. In twee
-                    klikken; de eerste zegt alleen wát er zou gaan
+                 -> Naar GitHub: de tak als PR, met auto-merge aan. De keuring op
+                    GitHub draait erop; is die groen, dan merget GitHub hem zelf
 
    Een wereld op "niet uitgebracht" gaat gewoon mee, en blijft ook online dicht.
    Uitbrengen is een vinkje in de editor, geen stap van deze lijn. */
-let WEGWACHT = false, PUBLICEERWACHT = false;
+let WEGWACHT = false;
 function tekenLijn() {
   if (!$('#lijn-concept')) return;
   const zet = (id, stand, kop, uitleg, knoppen) => {
@@ -953,36 +953,19 @@ function tekenLijn() {
   if (!v || !v.git || v.los) {
     zet('#lijn-tak', 'niets', '3 · Online', v && v.los ? 'Je kijkt naar een losse kop; publiceren gaat vanaf een tak.' : '');
   } else if (v.isMain) {
-    zet('#lijn-tak', 'niets', '3 · Online', 'Je staat op main. Vastleggen maakt eerst een tak, en die publiceer je hier.'
-      + playwrightZin(v));
+    zet('#lijn-tak', 'niets', '3 · Online', 'Je staat op main. Vastleggen maakt eerst een tak, en die zet je hier op GitHub.');
   } else if (voor) {
-    /* Twee wegen naar main, en het verschil hoort er in woorden te staan: Publiceren
-       voegt hier zelf samen en pusht main -- zonder PR, dus zonder review of CI
-       vooraf. "Push voor een PR" zet alleen de tak op GitHub. */
+    /* Eén weg naar main: een PR. Naar GitHub pusht de tak en maakt de PR met
+       auto-merge aan; de keuring op GitHub draait erop, en is die groen, dan
+       merget GitHub hem zelf (versie.openPr). */
     zet('#lijn-tak', 'werk', '3 · Online — ' + meer(voor, 'vastlegging', 'vastleggingen') + ' nog niet op main',
-      'Twee wegen naar main:\n'
-      + '• Push voor een PR — zet ' + v.naam + ' op GitHub; daar open je de PR, en main verandert pas als je hem samenvoegt.\n'
-      + '• Publiceren — draait alle tests, voegt ' + v.naam + ' hier samen met main en pusht main. '
-      + 'Dat slaat de PR over: geen review, geen CI vooraf. Een paar minuten later staat het op de telefoon.'
-      + playwrightZin(v),
-      [knop('⇡ Push voor een PR', 'prim', pushVoorPr, v.vuil ? 'leg eerst vast wat er openstaat' : null),
-       knop(PUBLICEERWACHT ? '🚀 Ja, publiceer' : 'Publiceren…', PUBLICEERWACHT ? 'op' : 'stil', publiceer,
-        v.vuil ? 'leg eerst vast wat er openstaat'
-          : v.browserTests === false ? 'Publiceren draait ook de browsertests: draai eerst één keer npm install' : null)]);
+      'Naar GitHub zet ' + v.naam + ' als PR klaar. De keuring op GitHub draait erop, en is die groen, '
+      + 'dan gaat hij vanzelf naar main en een paar minuten later op de telefoon.',
+      [knop('⇡ Naar GitHub', 'prim', pushVoorPr, v.vuil ? 'leg eerst vast wat er openstaat' : null)]);
   } else {
-    zet('#lijn-tak', 'klaar', '3 · Online', 'Main heeft alles van ' + v.naam + '.' + playwrightZin(v));
+    zet('#lijn-tak', 'klaar', '3 · Online', 'Main heeft alles van ' + v.naam + '.');
   }
 }
-/* Publiceren draait ook de browsertests, en zonder playwright weigert de server
-   dat. Dat hoort hier te staan zodra de studio opent, niet pas als je aan het
-   eind op de knop drukt (de server weet het: /api/versie, browserTests). */
-function playwrightZin(v) {
-  return v && v.browserTests === false
-    ? '\n⚠ Publiceren vraagt eenmalig npm install (playwright ontbreekt hier). Draai het nu in de '
-      + 'projectmap, dan staat het klaar als je zover bent. Push voor een PR heeft het niet nodig.'
-    : '';
-}
-
 async function slaOp() {
   const c = leesConcept();
   if (!c) { meld('#lijnmeld', 'ok', 'Er staat geen concept in deze browser — niets op te slaan.'); return; }
@@ -1025,32 +1008,8 @@ async function vastleggen() {
   await haalVersie();
   await haalOpenWerk();
 }
-async function publiceer() {
-  const fase = PUBLICEERWACHT ? 'go' : 'kijk';
-  meld('#lijnmeld', '', fase === 'go' ? 'Alle tests draaien, daarna naar main… (een paar minuten)'
-    : 'Kijken wat er naar main zou gaan…');
-  let r, t;
-  try { r = await fetch('/publish', { method: 'POST', body: fase }); t = await r.text(); }
-  catch (e) {
-    PUBLICEERWACHT = false; tekenLijn();
-    meldFout('#lijnmeld', 'Publiceren lukte niet', e, 'Main is niet veranderd.');
-    return;
-  }
-  if (!r.ok) { PUBLICEERWACHT = false; meld('#lijnmeld', 'fout', t); tekenLijn(); return; }
-  if (fase === 'kijk') {
-    const m = /^KLAAR:(\d+)\n([\s\S]*)$/.exec(t);
-    PUBLICEERWACHT = true;
-    meld('#lijnmeld', 'let', (m ? m[2] : t) + '\n\nKlik op "Ja, publiceer" om het te doen.');
-    tekenLijn();
-    return;
-  }
-  PUBLICEERWACHT = false;
-  meld('#lijnmeld', 'ok', t);
-  await haalVersie();
-}
-
 async function pushVoorPr() {
-  meld('#lijnmeld', '', 'De snelle keuring, daarna pushen…');
+  meld('#lijnmeld', '', 'De snelle keuring, daarna pushen en de PR maken…');
   let j;
   try { j = await (await fetch('/api/pushpr', { method: 'POST' })).json(); }
   catch (e) { meldFout('#lijnmeld', 'Pushen lukte niet', e, 'Er is niets veranderd.'); return; }
