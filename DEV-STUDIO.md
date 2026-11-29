@@ -31,9 +31,9 @@ cd reken-popsterren
 npm run studio
 ```
 
-`npm install` is er alleen voor de browsertests (`npm test`), niet voor de studio.
-Publiceren draait die wél, om rechtstreeks naar main te kunnen. Ontbreekt
-playwright, dan gaat Publiceren via een PR (zie hieronder).
+`npm install` is er alleen voor de browsertests (`npm test`) en de merkbeelden,
+niet voor de studio. Publiceren heeft het ook niet nodig: de browsertests
+draaien op GitHub, op de PR die Publiceren maakt.
 
 Is poort 8099 bezet, dan zegt de studio dat, met het alternatief erbij:
 
@@ -184,16 +184,18 @@ er toch aan draaien: stap 1, *Kleuren & zaal*.
 1. de wereld op **uitgebracht** zetten en opslaan in `src/`;
 2. de keuring (`npm run check`);
 3. vastleggen op een eigen tak (`studio/<naam>-<datum>`) en pushen;
-4. **alle tests** draaien, samenvoegen met main en main pushen;
-5. de studio staat dan op de nieuwste main, klaar voor de volgende wereld.
+4. er een **PR** van maken, met auto-merge aan. De keuring op GitHub draait
+   alle tests; is die groen, dan merget GitHub hem zelf en staat de wereld een
+   paar minuten later op de tablets. Tot dan staat hij als **Wacht op merge**.
+   Daarna: *⟳ Nieuwste versie* zet de studio op de nieuwe main.
 
 Is de wereld al live, dan vraagt hij eerst of je de wijziging echt wilt
 publiceren: hij staat binnen een paar minuten op de tablets.
 
-Faalt er iets, dan stopt hij daar en zegt hij wat. Er komt niets half op main.
-Ontbreekt playwright (`npm install` + `npx playwright install chromium`), dan
-stopt hij na stap 3: de wereld staat dan als **Wacht op merge** op GitHub, en je
-zegt "go" tegen Claude.
+Faalt er iets, dan stopt hij daar en zegt hij wat. Er komt niets half op main:
+de studio duwt main nooit zelf. Valt de keuring op GitHub om, dan blijft de PR
+open staan en zeg je het tegen Claude. Kon de studio de PR niet zelf maken
+(geen GitHub-token, geen net), dan geeft hij het adres waar GitHub hem opent.
 
 ### Testen
 

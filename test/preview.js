@@ -31,7 +31,6 @@ const scene = require('./scene.js');
 const merk = require('./merk.js');
 const versie = require('./versie.js');
 const bouwer = require('./bouw.js');
-const { allesDraaien } = require('./suites.js');
 const { zetRegel } = require('./samenvoegen.js');
 // Alleen om bij het starten al om te vallen als de studiopagina stuk is; de
 // pagina zelf wordt per verzoek opnieuw ingelezen (zie de route /studio).
@@ -581,20 +580,6 @@ function browserTestsKunnen() {
   }
   return false;
 }
-/* Alle suites, op dezelfde manier als `npm test` (zie test/suites.js): eerst de
-   keuring, dan de browsersuites een paar tegelijk, en wat omvalt nog één keer
-   alleen. Eén voor één duurde dit een kwartier, en één wiebelende controle
-   hield dan een hele wereld tegen. Een suite die pas de tweede keer slaagt,
-   telt als geslaagd maar wordt wel gemeld. */
-async function runTests() {
-  if (!testBestanden().length) throw new Error('geen testbestanden gevonden in test/');
-  const r = await allesDraaien({ wortel: ROOT, log: regel => console.log('  ' + regel) });
-  if (!r.ok) {
-    throw new Error('de testen falen — er is niets vastgelegd\n\n'
-      + r.tekst.split('\n').slice(-25).join('\n'));
-  }
-  return r.wiebel.length ? 'pas bij de tweede keer geslaagd: ' + r.wiebel.map(w => w.naam).join(', ') : '';
-}
 async function commitAll(bericht, res) {
   const zeg = (code, tekst) => {
     res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' });
@@ -624,71 +609,18 @@ async function commitAll(bericht, res) {
     const adres = prAdres(await git(['remote', 'get-url', 'origin']).catch(() => ''), tak);
     zeg(200, 'vastgelegd en gepusht: ' + sha + ' op ' + tak
       + '\n\nNaar main: open een PR' + (adres ? ' — ' + adres : ' van ' + tak + ' naar main')
-      + ', of gebruik 🚀 publiceer naar main (dat slaat de PR over).');
+      + ', of gebruik Naar GitHub (dat maakt de PR voor je).');
   } catch (e) {
     zeg(500, String(e.message));
   }
 }
 
-/* Publiceren: de werkbranch naar main en pushen -- dát is wat er op de telefoon
-   van een kind terechtkomt, want Pages serveert main.
-
-   Twee stappen met opzet. De eerste klik kijkt alleen: welke commits zouden er
-   landen, staat main gelijk met de verte, gaat het schoon samen. Pas de tweede
-   klik voert het uit. Zo is publiceren nooit één verdwaalde tik, en zie je eerst
-   wát je publiceert -- het stuk "diff gezien" dat anders wegvalt.
-
-   Main gaat éérst de tak in, dan bouwen en testen, en pas dan schuift main
-   vooruit (versie.naarMain). Falen de testen, dan blijft main zoals hij was. */
-async function publish(fase, res) {
-  const zeg = (code, tekst) => {
-    res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end(tekst);
-  };
-  let tak = null;
-  try {
-    tak = await git(['rev-parse', '--abbrev-ref', 'HEAD']);
-    if (tak === 'main' || tak === 'master') return zeg(400, 'je staat al op ' + tak);
-    if (await git(['status', '--porcelain'])) {
-      return zeg(400, 'er staan nog wijzigingen open — leg die eerst vast');
-    }
-    await git(['fetch', 'origin', 'main']);
-    const nieuw = await git(['log', '--oneline', 'origin/main..' + tak]);
-    if (!nieuw) return zeg(400, 'main heeft dit al — er valt niets te publiceren');
-
-    /* Publiceren draait álle suites, ook die in een echte browser: dit is wat
-       er op de telefoon van een kind komt. Staat playwright er niet, dan zeggen
-       we dát -- en niet pas na minuten, in de staart van een testuitvoer. */
-    if (!browserTestsKunnen()) {
-      return zeg(400, 'Publiceren draait alle tests, ook die in een echte browser, en daarvoor '
-        + 'ontbreekt playwright.\nDraai één keer `npm install` in de projectmap en probeer het opnieuw.');
-    }
-    if (fase !== 'go') {
-      const n = nieuw.split('\n').length;
-      return zeg(200, 'KLAAR:' + n + '\n' + nieuw
-        + '\n\nDit gaat naar main en staat daarna op de telefoon.');
-    }
-
-    // main in de tak, bouwen, testen, en dan pas main vooruit (zie naarMain)
-    const { sha } = await versie.naarMain(tak, { bouw: bouwer.bouw, tests: runTests,
-      stap: t => console.log('  wereldstudio: ' + t) });
-    console.log('  wereldstudio: main staat op ' + sha + ' — Pages werkt zichzelf bij');
-    zeg(200, 'gepubliceerd: main op ' + sha
-      + '\n\nPages is over een minuut of twee bij:\n'
-      + '  https://maxoftheday.github.io/reken-popsterren/');
-  } catch (e) {
-    if (tak) { try { await git(['checkout', tak]); } catch (_) {} }
-    zeg(500, String(e.message));
-  }
-}
-
-/* Pushen voor een PR: de andere weg naar main. Publiceren hierboven voegt zelf
-   samen en pusht main, en slaat dus de PR over -- geen review, geen CI vóór het
-   landt. Wie liever langs een PR gaat, pusht hiermee alleen de eigen tak en krijgt
-   het adres waar GitHub de PR opent. main blijft waar hij stond.
-
-   De snelle keuring eerst, net als bij Vastleggen: een tak die `npm run check`
-   niet haalt hoort niet op GitHub te staan als iets om naar te kijken. */
+/* Naar GitHub: de tak pushen en er een PR van maken (versie.openPr), met
+   auto-merge aan. Dit is de enige weg naar main vanuit de studio: de keuring op
+   GitHub draait erop, en is hij groen, dan merget GitHub hem zelf. De snelle
+   keuring eerst, zodat er geen tak op GitHub komt die `npm run check` al niet
+   haalt. Lukt de PR niet (geen token, geen net), dan het adres waar GitHub hem
+   opent: dan is het één klik op die pagina. */
 async function pushVoorPr() {
   try {
     const tak = await git(['rev-parse', '--abbrev-ref', 'HEAD']);
@@ -701,11 +633,9 @@ async function pushVoorPr() {
     const k = await keuring();
     if (!k.ok) return { ok: false, tekst: 'Niet gepusht: de snelle keuring slaagt niet.\n\n' + k.tekst };
     await git(['push', '-u', 'origin', tak]);
-    const adres = prAdres(await git(['remote', 'get-url', 'origin']).catch(() => ''), tak);
-    console.log('  wereldstudio: ' + tak + ' gepusht voor een PR');
-    return { ok: true, url: adres, tekst: tak + ' staat op GitHub; main is niet veranderd.\n'
-      + (adres ? 'Open de PR: ' + adres : 'Open op GitHub een PR van ' + tak + ' naar main.')
-      + '\nNa het samenvoegen staat het een paar minuten later op de telefoon.' };
+    console.log('  wereldstudio: ' + tak + ' gepusht');
+    const pr = await prMaken(tak, tak);
+    return { ok: true, url: pr.url, tekst: tak + ' staat op GitHub; main is niet veranderd.\n' + pr.zin };
   } catch (e) {
     return { ok: false, tekst: 'Pushen lukte niet — er is niets veranderd.\n'
       + String(e.message).split('\n').slice(0, 6).join('\n') };
@@ -720,16 +650,12 @@ async function pushVoorPr() {
      2  vastleggen    op een eigen tak (studio/<naam>-<datum>) als je op main
                       staat, na de snelle keuring; het bericht is de naam
      3  pushen        die tak naar GitHub
-     4  naar main     kunnen de browsertests hier draaien (playwright), dan main
-                      in de tak, bouwen, alle tests, main pushen -- en de studio
-                      blijft op de nieuwste main staan, klaar voor de volgende.
-                      Kan dat niet, dan blijft het bij de tak en het adres van
-                      de PR; dan merget iemand anders hem.
+     4  een PR        met auto-merge aan (versie.openPr): de keuring op GitHub
+                      draait erop, en is die groen, dan merget GitHub hem zelf.
+                      De studio zet main nooit zelf vooruit.
 
-   Main verandert dus alleen na álle tests, net als bij publish() hierboven. Wat
-   er onderweg gebeurt staat in PUBLICEER, zodat de pagina kan laten zien waar
-   hij is (GET /api/publiceer) -- de tests duren minuten, en een knop die al die
-   tijd niets zegt lijkt vastgelopen. */
+   Wat er onderweg gebeurt staat in PUBLICEER, zodat de pagina kan laten zien
+   waar hij is (GET /api/publiceer). */
 const PUBLICEER = { bezig: false, stap: '', sinds: null };
 function publiceerStap(tekst) {
   PUBLICEER.stap = tekst;
@@ -786,41 +712,26 @@ async function publiceerStappen(body) {
     return { ok: false, opgeslagen, stap: 'pushen', tekst: 'Vastgelegd op ' + tak + ', maar pushen lukte niet. Heb je internet?\n'
       + String(e.message).split('\n').slice(0, 4).join('\n') };
   }
-  const adres = prAdres(await git(['remote', 'get-url', 'origin']).catch(() => ''), tak);
+  // 4 -- een PR, die GitHub na de keuring zelf merget (zie versie.openPr)
+  publiceerStap('PR maken…');
+  const pr = await prMaken(tak, naam);
+  return { ok: true, opgeslagen, live: false, tak, url: pr.url, pr: pr.nummer || null, automerge: !!pr.automerge,
+    tekst: naam + ' staat op GitHub.\n' + pr.zin };
+}
 
-  // 4 -- naar main, als dat hier kan
-  if (!browserTestsKunnen()) {
-    return { ok: true, opgeslagen, live: false, tak, url: adres,
-      tekst: naam + ' staat op GitHub en wacht op een merge.\n'
-        + 'Zeg "go" tegen Claude, of open de PR' + (adres ? ': ' + adres : '.')
-        + '\n(Rechtstreeks naar main kan pas na één keer npm install en npx playwright install chromium.)' };
+/* De PR maken en zeggen wat er nu gebeurt, in één zin voor de studio. */
+async function prMaken(tak, titel) {
+  const adres = prAdres(await git(['remote', 'get-url', 'origin']).catch(() => ''), tak);
+  const pr = await versie.openPr(tak, titel);
+  if (!pr.ok) {
+    console.log('  wereldstudio: geen PR gemaakt (' + pr.reden + ')');
+    return { url: adres, live: false, zin: 'Maak de PR op GitHub' + (adres ? ': ' + adres : '.')
+      + '\n(Zelf lukte het niet: ' + pr.reden + '.)' };
   }
-  let sha;
-  try {
-    ({ sha } = await versie.naarMain(tak, { bouw: bouwer.bouw, tests: runTests, stap: publiceerStap }));
-  } catch (e) {
-    if (e.stap === 'tests') {
-      return { ok: false, opgeslagen, stap: 'tests', tak, url: adres,
-        tekst: naam + ' staat op GitHub (' + tak + '), maar niet op main: een test faalt.\n\n'
-          + String(e.message).replace(/^de testen falen — er is niets vastgelegd\n\n/, '') };
-    }
-    return { ok: false, opgeslagen, stap: 'main', tak, url: adres,
-      tekst: naam + ' staat op GitHub (' + tak + '), maar niet op main.\n'
-        + String(e.message).split('\n').slice(0, 4).join('\n') + '\nVraag Claude om hem te mergen.' };
-  }
-  /* De studio blijft op de nieuwste main staan, klaar voor de volgende wereld.
-     origin/main is nu precies de tak, dus dit is altijd een fast-forward -- tenzij
-     main hier zelf iets had wat GitHub niet heeft; dan blijven we op de tak. */
-  try {
-    await git(['checkout', 'main']);
-    await git(['merge', '--ff-only', 'origin/main']);
-  } catch (e) {
-    try { await git(['checkout', tak]); } catch (_) {}
-  }
-  console.log('  publiceren: main staat op ' + sha);
-  return { ok: true, opgeslagen, live: true, tak,
-    tekst: naam + ' is live (main ' + sha + '). Over een paar minuten staat hij op de telefoons.\n'
-      + 'De studio staat op de nieuwste main: je kunt meteen aan de volgende wereld beginnen.' };
+  console.log('  wereldstudio: PR #' + pr.nummer + (pr.automerge ? ', auto-merge aan' : ' (zonder auto-merge: ' + pr.reden + ')'));
+  return { url: pr.url, nummer: pr.nummer, automerge: pr.automerge, zin: pr.automerge
+    ? 'PR #' + pr.nummer + ' staat klaar. Als de keuring op GitHub groen is (een minuut of vijf), gaat hij vanzelf live.'
+    : 'PR #' + pr.nummer + ' staat klaar. Als de keuring groen is: druk op Merge, of zeg "go" tegen Claude.' };
 }
 
 // Het adres waar GitHub een PR van deze tak naar main opent, of null als de verte
@@ -1014,13 +925,6 @@ const server = http.createServer(function (req, res) {
       adres: 'http://localhost:' + PORT,
       lan: lan ? lan + ':' + PORT + '/t  (kaart) \u00b7 /ts  (wereldstudio)' : null,
     }));
-  }
-
-  if (req.method === 'POST' && url === '/publish') {
-    let body = '';
-    req.on('data', c => { body += c; if (body.length > 200) req.destroy(); });
-    req.on('end', () => publish(body.trim(), res));
-    return;
   }
 
   if (req.method === 'POST' && url === '/commit') {
@@ -1301,8 +1205,8 @@ function gestart() {
   }
 
   if (!browserTestsKunnen()) {
-    console.log('  Let op: playwright ontbreekt. De studio werkt, maar Publiceren draait ook de'
-      + '\n  browsertests en weigert dan. Draai één keer `npm install` in de projectmap.');
+    console.log('  Let op: playwright ontbreekt. Werelden maken en publiceren werkt gewoon; alleen'
+      + '\n  de merkbeelden opnieuw maken (App & merk) vraagt één keer `npm install`.');
   }
 
   if (process.argv.indexOf('--open') >= 0) openBrowser(studio);

@@ -540,76 +540,73 @@ async function terugdraaien(fase, paden) {
   }
 }
 
-/* ---- Naar main --------------------------------------------------------------
-   Wat Publiceren doet als de tests hier kunnen draaien: een tak op main zetten.
-   De volgorde is het hele punt, en ze staat hier één keer voor allebei de knoppen
-   (publish en publiceerAlles in test/preview.js):
+/* ---- Naar GitHub, als PR ----------------------------------------------------
+   Wat Publiceren doet: de tak als PR naar main zetten, en GitHub de rest laten
+   doen. Er is één weg naar main, voor de studio net zo goed als voor elke
+   andere wijziging: de keuring op GitHub (alle browsersuites, keuring.yml) en
+   pas daarna mergen. Duw main hier niet zelf vooruit: dat slaat de keuring op
+   GitHub over en botst met de verplichte controle op main (hub zaak N).
 
-     1  main IN de tak voegen, op de tak zelf
-     2  bouwen, en dat vastleggen als er iets veranderde
-     3  alle tests, op precies dat
-     4  main vooruitschuiven naar de tak: alleen een fast-forward
+   1  de PR maken via de API van GitHub. Het token is hetzelfde waarmee git hier
+      pusht (git credential fill), of GITHUB_TOKEN; er wordt niets bewaard of
+      gelogd. Staat er al een PR voor deze tak, dan is het die.
+   2  auto-merge aanzetten: als de keuring groen is, merget GitHub hem zelf en
+      staat hij een paar minuten later live. Staat auto-merge op de repo uit (of
+      is er geen verplichte controle), dan blijft de PR gewoon open staan.
+   Lukt 1 niet (geen token, geen net), dan is het adres waar GitHub de PR opent
+   het antwoord: dan is het één klik op die pagina.
 
-   Vroeger stond 1 ná 3, op main zelf, en zonder bouw. Stond main intussen verder
-   (een andere sessie merget elke dag wel iets), dan landde er een samenvoeging die
-   niemand gebouwd en niemand getest had: index.html voegt vanzelf goed samen, maar
-   versie.txt houdt bij een merge de eigen kant (.gitattributes), dus het getal
-   klopte niet bij wat er live stond en zaak H werd rood op main. Nagebootst in de
-   audit van november; hub zaak N doet het na.
-
-   Stap 4 duwt `tak:main`. Dat kan alleen als het een fast-forward is, dus heeft
-   iemand main bewogen terwijl de tests liepen, dan weigert GitHub het zelf en
-   hoeft niemand te raden. Dan nog één ronde (main er weer in, bouwen, testen);
-   beweegt hij nóg eens, dan stoppen we met een zin in plaats van eindeloos door
-   te gaan. Main verandert nooit voordat de tests geslaagd zijn op wat er landt.
-
-   bouw, tests en stap komen van de aanroeper: de studio geeft de echte bouw en
-   alle suites, hub zaak N geeft nep-versies in een wegwerprepo. */
-async function naarMain(tak, { bouw, tests, stap } = {}) {
-  const meld = stap || (() => {});
-  // versie.txt houdt bij het samenvoegen de eigen kant; de bouw zet hem goed
-  require('./samenvoegen.js').zetRegel(ROOT);
-  for (let ronde = 1; ronde <= 2; ronde++) {
-    meld('Main ophalen…');
-    await git(['fetch', 'origin', 'main']);
-    const basis = gitStil(['rev-parse', 'origin/main']);
-    try { await git(['merge', '--no-edit', 'origin/main']); }
-    catch (e) {
-      try { await git(['merge', '--abort']); } catch (_) {}
-      const fout = new Error('Main samenvoegen in ' + tak + ' botst. Main is niet veranderd.\n'
-        + String(e.message).split('\n').slice(0, 4).join('\n'));
-      fout.stap = 'main';
-      throw fout;
-    }
-    meld('Bouwen…');
-    if (bouw) await bouw();
-    if (gitStil(['status', '--porcelain'])) {
-      await git(['add', '-A']);
-      await git(['commit', '-m', 'bouw na samenvoegen met main']);
-    }
-    meld('Alle tests draaien (een paar minuten)…');
-    try { if (tests) await tests(); }
-    catch (e) { e.stap = 'tests'; throw e; }
-    meld('Naar main…');
-    try {
-      await git(['push', 'origin', tak + ':main']);
-    } catch (e) {
-      // Alleen een geweigerde fast-forward is een reden voor een tweede ronde.
-      await git(['fetch', 'origin', 'main']);
-      if (gitStil(['rev-parse', 'origin/main']) !== basis) continue;
-      e.stap = 'main';
-      throw e;
-    }
-    try { await git(['push', '-u', 'origin', tak]); } catch (_) { /* main staat er al; de tak is bijzaak */ }
-    await git(['fetch', 'origin', 'main']);
-    return { sha: gitStil(['rev-parse', '--short', 'origin/main']), rondes: ronde };
+   vraag (method, pad, body, token) -> { status, data } is te vervangen; hub zaak
+   N geeft een nep-GitHub. */
+function githubToken() {
+  const env = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (env) return env;
+  try {
+    const uit = execFileSync('git', ['credential', 'fill'], {
+      cwd: ROOT, input: 'protocol=https\nhost=github.com\n\n', encoding: 'utf8', timeout: 20000,
+      stdio: ['pipe', 'pipe', 'ignore'], env: Object.assign({}, process.env, { GIT_TERMINAL_PROMPT: '0' }),
+    });
+    const m = /^password=(.+)$/m.exec(uit);
+    return m ? m[1].trim() : null;
+  } catch (e) { return null; }
+}
+function githubVraag(method, pad, body, token) {
+  return new Promise(klaar => {
+    const data = body ? JSON.stringify(body) : null;
+    const req = https.request({ host: 'api.github.com', path: pad, method, headers: Object.assign({
+      'user-agent': 'rekensterren-studio', accept: 'application/vnd.github+json', authorization: 'Bearer ' + token,
+    }, data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}) }, r => {
+      let b = '';
+      r.on('data', c => { b += c; if (b.length > 4e6) req.destroy(); });
+      r.on('end', () => { let d = null; try { d = JSON.parse(b); } catch (e) { /* leeg */ } klaar({ status: r.statusCode, data: d }); });
+    });
+    req.on('error', e => klaar({ status: 0, data: { message: 'geen verbinding met GitHub (' + e.code + ')' } }));
+    req.setTimeout(15000, () => { req.destroy(); klaar({ status: 0, data: { message: 'GitHub antwoordde niet binnen 15 s' } }); });
+    if (data) req.write(data);
+    req.end();
+  });
+}
+async function openPr(tak, titel, { vraag = githubVraag, token = githubToken(), wie = eigenaarRepo() } = {}) {
+  if (!wie) return { ok: false, reden: 'origin wijst niet naar GitHub' };
+  if (!token) return { ok: false, reden: 'geen GitHub-token gevonden (git credential fill)' };
+  const repo = `/repos/${wie.eigenaar}/${wie.repo}`;
+  let pr = null;
+  const r = await vraag('POST', repo + '/pulls', { title: titel, head: tak, base: 'main',
+    body: 'Gepubliceerd vanuit de studio. Gaat vanzelf naar main als de keuring groen is.' }, token);
+  if (r.status === 201) pr = r.data;
+  else if (r.status === 422) {
+    const al = await vraag('GET', `${repo}/pulls?state=open&head=${encodeURIComponent(wie.eigenaar + ':' + tak)}`, null, token);
+    if (al.status === 200 && Array.isArray(al.data) && al.data.length) pr = al.data[0];
   }
-  const fout = new Error('Main bewoog twee keer terwijl de tests liepen. Er is niets op main gezet; '
-    + 'druk over een paar minuten nog eens op Publiceren.');
-  fout.stap = 'main';
-  throw fout;
+  if (!pr) return { ok: false, reden: 'GitHub gaf ' + r.status + (r.data && r.data.message ? ' (' + r.data.message + ')' : '') };
+  const am = await vraag('POST', '/graphql', {
+    query: 'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: MERGE }) { clientMutationId } }',
+    variables: { id: pr.node_id } }, token);
+  const automerge = am.status === 200 && am.data && !am.data.errors;
+  return { ok: true, nummer: pr.number, url: pr.html_url, automerge,
+    reden: automerge ? null : ((am.data && am.data.errors && am.data.errors[0] && am.data.errors[0].message) || 'auto-merge staat uit') };
 }
 
 module.exports = { feiten, samenvatting, bronnen, haalOp, wissel, bijwerken, nieuwste, uitDePas, gelijkZetten,
-                   opengewerk, opzij, haalTerug, vastleggen, terugdraaien, takNaam, naarMain,
+                   opengewerk, opzij, haalTerug, vastleggen, terugdraaien, takNaam, openPr,
                    prVoorSha, prLijst, ROOT };

@@ -705,11 +705,8 @@ function startMapEdit() {
           <input id="st-msg" placeholder="feat: IJswereld krijgt zijn kaart"></div>
         <div class="st-btns">
           <button id="st-commit">✓ keuren, vastleggen &amp; pushen</button>
-          <button id="st-pr" title="alleen je tak naar GitHub; main verandert pas als je de PR samenvoegt">⇡ push voor een PR</button>
-          <button id="st-publish" title="voegt hier samen met main en pusht main — zonder PR">🚀 publiceer naar main</button>
+          <button id="st-pr" title="je tak naar GitHub als PR; na de keuring merget GitHub hem zelf">⇡ naar GitHub (PR)</button>
         </div>
-        <p class="st-let" id="st-pw" hidden>Publiceren draait ook de browsertests, en daarvoor
-          ontbreekt playwright. Draai één keer <code>npm install</code> in de projectmap.</p>
         </div>
       </section>
 
@@ -850,13 +847,6 @@ function startMapEdit() {
     F('st-verder').textContent = i === STAPPEN.length - 2 ? 'Naar publiceren →' : 'Volgende →';
     F('st-meer').classList.toggle('on', stap === 'meer');
     panel.querySelector('.st-body').scrollTop = 0;
-    if (stap === 'meer' && /^http/.test(location.protocol)) {
-      /* Publiceren draait ook de browsertests; zonder playwright weigert de server.
-         Zonder studioserver (een kaal index.html) is er niets te vragen en zwijgt dit. */
-      fetch('/api/versie').then(r => r.json())
-        .then(v => { F('st-pw').hidden = v.browserTests !== false; })
-        .catch(() => {});
-    }
     // bij Publiceren kijk je zoals een kind kijkt: zonder ruitjes, zone en strepen
     document.body.classList.toggle('st-kijken', stap === '4');
     if (stap === '4' && typeof tekenPubliceer === 'function') tekenPubliceer(true);
@@ -3240,33 +3230,6 @@ function startMapEdit() {
       .catch(() => setOut('alleen via npm run preview'))
       .then(() => { knop.disabled = false; });
   };
-  /* Publiceren in twee stappen: eerst kijken wát er zou landen, dan pas doen. */
-  let publishKlaar = false;
-  F('st-publish').onclick = () => {
-    const knop = F('st-publish');
-    const fase = publishKlaar ? 'go' : 'kijk';
-    knop.disabled = true;
-    setOut(fase === 'go' ? 'testen draaien, daarna samenvoegen…' : 'kijken wat er zou landen…');
-    fetch('/publish', { method: 'POST', body: fase })
-      .then(r => r.text().then(txt => {
-        if (!r.ok) { setOut(txt); publishKlaar = false; knop.textContent = '🚀 publiceer naar main'; return; }
-        if (fase === 'go') {
-          setOut(txt);
-          publishKlaar = false;
-          knop.textContent = '🚀 publiceer naar main';
-          knop.classList.remove('prim');
-          return;
-        }
-        const m = /^KLAAR:(\d+)\n([\s\S]*)$/.exec(txt);
-        setOut(m ? m[2] : txt);
-        publishKlaar = true;
-        knop.textContent = '🚀 bevestig — ' + (m ? m[1] : '?') + ' naar main';
-        knop.classList.add('prim');
-      }))
-      .catch(() => setOut('alleen via npm run preview'))
-      .then(() => { knop.disabled = false; });
-  };
-
   F('st-copy').onclick = () => {
     const txt = worldsSource();
     dump.textContent = txt + '\n\n(tik om te sluiten)';
