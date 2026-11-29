@@ -29,6 +29,8 @@
 #   klaar     wacht op keuring en alle browserjobs, en is rood als er één rood
 #             was. Dit is de ene controle die main als verplicht heeft staan:
 #             een lijst van zeventien jobnamen zou bij elke nieuwe suite breken.
+#   live      alleen bij een push naar main: na de keuring de site deployen, één
+#             tegelijk, en nakijken dat rekensterren.be deze versie geeft.
 #   beelden  alleen bij een PR: dezelfde schermen voor (main) en na (deze PR),
 #             naast elkaar gelegd (test/shots.js --vast, test/beeldverschil.js).
 #             Blokkeert niets; de lijst staat in de samenvatting van de job en
@@ -52,8 +54,8 @@ on:
   push:
     branches: [main]
 
-# Niets in deze ronde schrijft naar de repo; de deploy (als die er is) vraagt
-# zelf om meer.
+# Niets in deze ronde schrijft naar de repo; alleen de deploy (live) vraagt zelf
+# om meer.
 permissions:
   contents: read
 
@@ -154,6 +156,51 @@ jobs:
             success/success|success/skipped) exit 0 ;;
             *) exit 1 ;;
           esac
+
+
+  # De deploy. Pages bouwde eerst zelf vanaf de tak, op hetzelfde moment dat de
+  # keuring begon: een rode main ging dus gewoon live, twee merges vlak na elkaar
+  # konden over elkaar vallen, en op 11 november stond er een deploy 23 uur in de
+  # rij zonder dat iemand het zag. Nu: pas na de keuring, één tegelijk (de
+  # volgende wacht, niets wordt afgebroken), en daarna kijken of de site echt de
+  # versie van deze commit geeft. Een deploy die niet aankomt, wordt zo rood.
+  # Geüpload wordt de repo zoals hij is -- precies wat de tak-deploy serveerde;
+  # index.html is al gebouwd en staat erin (CLAUDE.md regel 0).
+  # Vereist: Settings -> Pages -> Source = GitHub Actions.
+  live:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: keuring
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      # versie.txt is de afdruk van deze bouw (en wat de foutmelder meestuurt).
+      # Pages en zijn CDN hebben soms een minuut nodig; het vraagteken omzeilt
+      # de cache van tien minuten op de site.
+      - name: staat deze versie live?
+        run: |
+          wil=$(tr -d '[:space:]' < versie.txt)
+          for i in $(seq 1 40); do
+            is=$(curl -fsS "https://www.rekensterren.be/versie.txt?k=$GITHUB_SHA-$i" | tr -d '[:space:]' || true)
+            if [ "$is" = "$wil" ]; then echo "live: $is"; exit 0; fi
+            echo "nog niet: site geeft '$is', deze commit is '$wil'"; sleep 15
+          done
+          echo "::error title=Niet live::na 10 minuten geeft rekensterren.be nog '$is' in plaats van '$wil'"
+          exit 1
 
   beelden:
     if: github.event_name == 'pull_request'
