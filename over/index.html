@@ -67,6 +67,10 @@
     --kolom: 720px; --rand: max(16px, calc(50vw - var(--kolom) / 2));
   }
   * { box-sizing: border-box; }
+  /* Aan het einde stopt het, vast, net als in het spel (= Schuiven in
+     src/css/10-basis.css): geen uitrekken of stuiteren, en bovenaan geen
+     trekken-om-te-verversen. inhoud.test.js zaak Z houdt het gelijk. */
+  html { overscroll-behavior: none; }
   body {
     margin: 0; font-family: 'Fredoka', system-ui, sans-serif; color: var(--tekst); line-height: 1.5;
     background: var(--nacht) radial-gradient(120% 80% at 50% 0%, #4b1580 0%, var(--nacht) 55%, var(--vloer) 100%) fixed;
@@ -101,7 +105,7 @@
   .rij { margin: 26px calc(50% - 50vw) 0; }
   .strip { list-style: none; margin: 0; padding: 4px var(--rand) 16px; display: flex; gap: 14px;
     overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--rand);
-    scrollbar-width: none; overscroll-behavior-x: contain; }
+    scrollbar-width: none; overscroll-behavior-x: none; }
   .strip::-webkit-scrollbar { display: none; }
   .strip li { flex: 0 0 min(54vw, 220px); scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; }
   /* Eén regel per kaart, altijd: een kop van twee regels naast een van één zette

@@ -1144,8 +1144,9 @@ zaak('O', () => {
   // randen de kale gloed van <body> zien (zie .screen.lijst in 10-basis). De
   // browsermeting staat in onderrand zaak K; dit is de regel zelf.
   check(!/scrollbar-gutter/.test(stijl), 'O · geen scrollbar-gutter in het stijlblad', '');
-  const lijst = stijl.match(/(?:^|})\s*\.screen\.lijst\s*\{([^}]*)\}/);
-  check(!!lijst && /scrollbar-width:\s*none/.test(lijst[1]) && /\.screen\.lijst::-webkit-scrollbar\s*\{\s*display:\s*none/.test(stijl),
+  // in de schuifregel (= Schuiven in 10-basis), waar elk schuifvak in staat
+  const lijst = stijl.match(/(?:^|})\s*\.screen\.lijst,[^{]*\{([^}]*)\}/);
+  check(!!lijst && /scrollbar-width:\s*none/.test(lijst[1]) && /\.screen\.lijst::-webkit-scrollbar[^{]*\{\s*display:\s*none/.test(stijl),
     'O · een scherm dat schuift heeft geen eigen schuifbalk (en dus geen goot)', lijst ? lijst[1].slice(0, 120) : 'regel niet gevonden');
 });
 
@@ -1220,6 +1221,42 @@ zaak('Q', () => {
   check(!kleur.length, 'Q · geen paarse waarde buiten 00-afspraak.css (gebruik een token, of /* kunst */ op een tekening)', kleur.slice(0, 8).join(' | '));
   check(!zwaar.length, 'Q · geen font-weight 800 of 900 (Fredoka houdt op bij 700)', zwaar.join(' | '));
   check(!klein.length, 'Q · kleine tekst staat op de letterladder (--tx-*), of de regel is een teken (/* teken */)', klein.join(' | '));
+});
+
+/* Z · DE SCHUIFWACHT. Hoe het einde van een lijst aanvoelt, stond op drie
+   plekken (de lijsten, de kaart, de reis) en op een vierde nergens (een blad):
+   op Android rekte het ene uit, het andere niet, en een blad schoof aan zijn
+   einde het scherm erachter mee. Nu is het één regel (= Schuiven in
+   10-basis.css), en deze zaak houdt dat zo: overscroll-behavior staat nergens
+   anders, en wie een vak laat schuiven (overflow auto of scroll), zet zijn
+   selector in het rijtje van die regel. Zelfde afspraak op de over-pagina,
+   die haar eigen stijlblad heeft. In de browser meet schuiven.test.js zaak S
+   het na. */
+zaak('Z', () => {
+  const map = path.join(WORTEL, 'src', 'css');
+  const zonderC = t => t.replace(/\/\*[\s\S]*?\*\//g, '');
+  const regels = [];
+  for (const f of fs.readdirSync(map).filter(f => f.endsWith('.css')).sort()) {
+    const css = zonderC(fs.readFileSync(path.join(map, f), 'utf8'));
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+      regels.push({ f, kiezers: m[1].split(',').map(k => k.trim().replace(/\s+/g, ' ')).filter(Boolean), decl: m[2] });
+  }
+  const gedeeld = regels.filter(r => /overscroll-behavior:\s*none/.test(r.decl) && r.kiezers.includes('.screen.lijst'));
+  check(gedeeld.length === 1, 'Z · er is precies één schuifregel (= Schuiven)', `${gedeeld.length} gevonden`);
+  const rijtje = new Set(gedeeld.length ? gedeeld[0].kiezers : []);
+  const elders = regels.filter(r => /overscroll-behavior/.test(r.decl) && !gedeeld.includes(r)
+    && !(r.kiezers.length === 1 && r.kiezers[0] === 'html' && /overscroll-behavior:\s*none/.test(r.decl)));
+  check(!elders.length, 'Z · overscroll-behavior staat alleen in de schuifregel',
+    elders.map(r => `${r.f}: ${r.kiezers.join(', ')}`).join(' | '));
+  const los = [];
+  for (const r of regels) {
+    if (!/overflow(-[xy])?:\s*(auto|scroll)/.test(r.decl)) continue;
+    for (const k of r.kiezers) if (!rijtje.has(k)) los.push(`${r.f}: ${k}`);
+  }
+  check(!los.length, 'Z · elk schuifvak staat in het rijtje van de schuifregel', los.join(' | '));
+  const over = zonderC(fs.readFileSync(path.join(WORTEL, 'over', 'index.html'), 'utf8'));
+  check(/html\s*\{[^}]*overscroll-behavior:\s*none/.test(over) && !/overscroll-behavior[-a-z]*:\s*(contain|auto)/.test(over),
+    'Z · de over-pagina stopt ook vast (overscroll-behavior: none op html)', '');
 });
 
 /* R · DE GEBARENWACHT. Net als de kleuren hadden de bewegingen per scherm hun

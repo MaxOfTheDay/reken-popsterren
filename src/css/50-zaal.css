@@ -1381,10 +1381,8 @@
        een staande tekening past niet in elke vensterverhouding, en schuiven is beter
        dan de tekening kleiner maken. Kleiner maken laat de app-achtergrond als
        gekleurde banden om de kaart heen staan, en dat las als een fout. */
-    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-    scrollbar-width: none;
+    overflow-x: hidden; overflow-y: auto;   /* hoe het einde voelt: = Schuiven in 10-basis */
   }
-  .tour-map::-webkit-scrollbar { display: none; }
   /* COVER, niet contain: de tekening vult het hele scherm, zoals in de mockup.
      Daarvoor staat hier max() waar bij contain min() zou staan -- het kader wordt
      dus juist groter dan het scherm en wat eroverheen steekt wordt weggeknipt.

@@ -79,6 +79,15 @@
  *      en niet in het niets. Een dode strook (iets wat geen knop is) telt niet.
  *      De haltes op de kaart doen niet mee: hun raakvlak is zo groot als past
  *      zonder de buren te raken, en dat bewaakt test:sterren.
+ *   S  elk vak dat schuift, stopt vast: in dezelfde ronde als A heeft elk vak
+ *      dat echt schuift overscroll-behavior none (de schuifregel, = Schuiven in
+ *      10-basis), en geen zichtbare schuifbalk. Tot november 2026 rekte op
+ *      Android elke lijst aan zijn einde uit, en schoof een blad van het
+ *      ouderdeel aan zijn einde het scherm erachter mee. Ook een open blad doet
+ *      mee (het blad van één ster, op de kleinste telefoon schuift het).
+ *      En een scherm met vaste inhoud (DUIM_SCHERMEN) schuift niet een klein
+ *      beetje: 0, of minstens DUIM. Tot november 2026 schoof het maakformulier
+ *      op veel telefoons 22 tot 42px, en dat wiebelde onder je duim.
  *   Z  haar gezicht blijft vrij: op een gewone hoge telefoon valt de hint (de
  *      🤔, "half 3 ↷") niet op haar hoofd, ook niet als zij hoog staat (de
  *      telmodus, een show met de klok of de kalender). Zie zaalPast.
@@ -163,6 +172,32 @@ const meet = page => page.evaluate(() => {
 
 const tabs = page => page.locator('#screen-dress .tab-btn');
 
+/* S · Elk vak dat schuift, en hoe het einde voelt. */
+const DUIM = 48;
+const DUIM_SCHERMEN = ['beginscherm', 'leeg beginscherm', 'ouderdeel', 'nieuwe ster'];
+const schuifvakken = page => page.evaluate(() => {
+  const uit = [];
+  for (const el of document.querySelectorAll('*')) {
+    const cs = getComputedStyle(el);
+    if (!/auto|scroll/.test(cs.overflowY + cs.overflowX) || !el.getClientRects().length) continue;
+    const y = el.scrollHeight - el.clientHeight, x = el.scrollWidth - el.clientWidth;
+    if (y <= 0 && x <= 0) continue;
+    uit.push({ vak: el.id ? '#' + el.id : String(el.className).split(' ')[0], y, x,
+      stopt: cs.overscrollBehaviorY === 'none' && cs.overscrollBehaviorX === 'none',
+      balk: el.offsetWidth - el.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) });
+  }
+  return uit;
+});
+function zaakS(vakken, naam, wie) {
+  for (const v of vakken) {
+    check(v.stopt, 'S · elk schuifvak stopt vast (in de schuifregel)', `${wie}: ${v.vak} heeft geen overscroll-behavior none`);
+    check(v.balk <= 0, 'S · geen zichtbare schuifbalk', `${wie}: ${v.vak} heeft een balk van ${v.balk}px`);
+    if (DUIM_SCHERMEN.includes(naam) && v.vak.startsWith('#screen-'))
+      check(v.y >= DUIM, 'S · een vast scherm schuift niet een klein beetje',
+        `${wie}: ${v.vak} schuift maar ${v.y}px (0, of minstens ${DUIM})`);
+  }
+}
+
 async function perMaat(browser, [w, h]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
   await cacheFonts(ctx);
@@ -182,6 +217,16 @@ async function perMaat(browser, [w, h]) {
     });
     if (!past.lijst) check(past.weg <= 1, 'D · een beeldscherm past',
       `${naam} op ${w}x${h}: #${past.id} is ${past.weg}px te hoog en wordt afgeknipt`);
+    zaakS(await schuifvakken(page), naam, `${naam} op ${w}x${h}`);
+    // een open blad: het langste, dat van één ster (op 320x568 schuift het)
+    if (naam === 'ouderdeel') {
+      await page.evaluate(() => { setKey = Object.keys(db.profiles)[0]; openWieBlad(); });
+      await rust(page);
+      const vakken = await schuifvakken(page);
+      zaakS(vakken.filter(v => v.vak !== '#screen-settings'), 'blad', `blad van één ster op ${w}x${h}`);
+      await page.evaluate(() => closeConfirmModal());
+      await rust(page);
+    }
     // de kleedkamer per lade: elke categorie is een ander rek
     const laden = naam === 'kleedkamer' ? await tabs(page).count() : 1;
     for (let i = 0; i < laden; i++) {

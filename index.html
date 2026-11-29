@@ -1385,8 +1385,32 @@
 
 
 
-  .screen.lijst { overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
-  .screen.lijst::-webkit-scrollbar { display: none; }
+  .screen.lijst { overflow-x: hidden; overflow-y: auto; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  html { overscroll-behavior: none; }
+  .screen.lijst, .tour-map, .modal { overscroll-behavior: none; scrollbar-width: none; }
+  .screen.lijst::-webkit-scrollbar, .tour-map::-webkit-scrollbar, .modal::-webkit-scrollbar { display: none; }
 
 
 
@@ -5728,10 +5752,8 @@
 
 
 
-    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-    scrollbar-width: none;
+    overflow-x: hidden; overflow-y: auto;
   }
-  .tour-map::-webkit-scrollbar { display: none; }
 
 
 
@@ -7311,10 +7333,7 @@
 
 
     background-color: rgb(var(--nacht-1-rgb));
-    overscroll-behavior-y: contain;
-    scrollbar-width: none;
   }
-  #screen-journey::-webkit-scrollbar { display: none; }
 
 
 
@@ -10873,7 +10892,10 @@
     opacity: 0; transition: opacity .5s ease-out .1s;
   }
   .newstar-preview:not(.wacht) .stage::before { opacity: 1; }
-  @media (orientation: portrait) and (min-height: 780px) {
+
+
+
+  @media (orientation: portrait) and (min-height: 840px) {
     .newstar-preview .stage { aspect-ratio: 4 / 3; }
     .newstar-preview .stage-podium { width: 42%; bottom: 8%; }
     .newstar-preview:not(.wacht) .stage.op-podium .avatar-holder { height: 66%; margin-bottom: 7.8%; }
@@ -10883,7 +10905,8 @@
 
 
 
-  @media (orientation: portrait) and (max-height: 700px) {
+
+  @media (orientation: portrait) and (max-height: 700px), (orientation: landscape) and (max-height: 820px) {
     .newstar-preview .stage { aspect-ratio: 2 / 1; }
     .newstar-preview:not(.wacht) .stage.op-podium .avatar-holder { height: 62%; margin-bottom: 6.25%; }
     .newstar-preview .duo { height: 62%; margin-bottom: 7.25%; }
@@ -11419,7 +11442,11 @@
   @media (prefers-reduced-motion: reduce) { .modal-bg.open .modal { animation: none; } }
   .modal {
     background: var(--c-white); color: var(--c-ink); border-radius: var(--r-lg); padding: 24px 28px; text-align: center;
-    width: 100%; max-width: 340px; max-height: calc(100vh - 32px); overflow-y: auto;
+    width: 100%; max-width: 340px; overflow-y: auto;
+
+
+
+    max-height: 100%;
   }
   .modal h3 { color: var(--purple-deep); margin-bottom: 10px; }
 
