@@ -29,7 +29,7 @@
  * Draaien:
  *   npm run test:flits        (of: npm test voor alle suites)
  */
-const { launch, cacheFonts, APP_URL } = require('./browser');
+const { launch, cacheFonts, rust, APP_URL } = require('./browser');
 const { check, klaar } = require('./meld')('flits');
 
 const TELEFOON = { width: 390, height: 844 };
@@ -198,7 +198,7 @@ const TELEFOON = { width: 390, height: 844 };
         profiles: { p1: defaultProfile('Roos', 'dress_roze') } }));
     });
     await p2.reload();
-    await p2.waitForTimeout(600);
+    await rust(p2);
     await p2.evaluate(src => {
       WORLDS[0].art = src;
       window.__art = { half: 0, beeldjes: 0, laadt: 0, komt: 0, aan: true };
