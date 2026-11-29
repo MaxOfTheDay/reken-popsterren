@@ -1020,6 +1020,7 @@ function renderTourMap(travelFrom) {
   const frame = document.createElement('div');
   frame.className = 'world-frame';
   applyWorldArt(frame, shown.world);
+  kaartArtOpkomst(frame, shown.world.art);
   applyWorldTheme(frame, shown.world);
   // ook op het vak eromheen: in liggende stand staat daar de wereld nog een keer,
   // onscherp en donker, in plaats van het paars van de app
