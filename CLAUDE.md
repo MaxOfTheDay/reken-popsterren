@@ -35,7 +35,9 @@ Eén suite draaien gaat met `npm run test:<naam>`, bijvoorbeeld
 Op GitHub draait bij elke PR en elke push naar main dezelfde keuring, plus
 élke browsersuite in een eigen job, naast elkaar (`.github/workflows/keuring.yml`;
 bij het binnenhalen van een PR op main alleen de snelle helft, want de browser
-zag die samenvoeging al in de PR). Een nieuwe suite zet je daar in de matrix;
+zag die samenvoeging al in de PR). Live gaan doet de job `live` in diezelfde
+workflow: na de keuring op main, één deploy tegelijk, en hij is pas groen als
+rekensterren.be het `versie.txt` van die commit geeft. Een nieuwe suite zet je daar in de matrix;
 vergeet je dat, dan valt `inhoud` zaak X om. De testbrowser staat op een vaste
 Playwright-versie in `package.json`: een nieuwe is een eigen PR. Dat is het vangnet voor
 wat níét via de studio gaat; het vervangt `npm test` op je eigen machine niet.
