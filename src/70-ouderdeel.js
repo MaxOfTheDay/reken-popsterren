@@ -2971,11 +2971,15 @@ function openCodeBlad(vanStart, code) {
   /* De kop zegt wat je aantikte: "Van ander toestel", het spiegelbeeld van
      "Naar ander toestel" aan de andere kant, met hetzelfde getekende icoon als
      de knop. */
+  // op een iPhone in de browser: de app op het beginscherm heeft een eigen opslag
+  const inBrowser = code && /^ios/.test(beginschermSoort()) && !speeltAlsApp();
   ozToon(ozIco('hier') + ' Van ander toestel',
-    (plak ? `<button class="btn purple oz-groot" id="oz-plak" type="button">${ozIco('plak')} Plakken</button><div class="oz-of">of typ de code</div>` : '')
+    (plak && !code ? `<button class="btn purple oz-groot" id="oz-plak" type="button">${ozIco('plak')} Plakken</button><div class="oz-of">of typ de code</div>` : '')
     + `<div class="oz-invoer">${ozCodeHtml('', '', 0)}
        <input id="oz-veld" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="Code van zes cijfers"></div>
-     <div class="oz-onder" id="oz-onder"><div class="oz-waar">Op het andere toestel: <span class="ab-kbd">⚙️ Ouders › ${sterrenRijNaam()}</span></div></div>`,
+     ${code ? '<button class="btn purple oz-groot" id="oz-haal" type="button">Haal de sterren op</button>' : ''}
+     <div class="oz-onder" id="oz-onder">${!code ? `<div class="oz-waar">Op het andere toestel: <span class="ab-kbd">⚙️ Ouders › ${sterrenRijNaam()}</span></div>`
+      : inBrowser ? `<div class="oz-waar">Speel je via het icoon op je beginscherm? Typ de code dan daar: <span class="ab-kbd">⚙️ Ouders › ${sterrenRijNaam()}</span></div>` : ''}</div>`,
     '<button class="btn small paper" id="oz-dicht">Annuleer</button>');
   $('oz-blad').dataset.nr = nr;
   $('oz-dicht').onclick = closeConfirmModal;
@@ -2984,7 +2988,7 @@ function openCodeBlad(vanStart, code) {
   const teken = () => {
     const v = veld.value;
     const soort = fout ? 'fout' : bezig ? 'laden' : '';
-    $('oz-blad').querySelector('.oz-code').outerHTML = ozCodeHtml(fout || v, soort, fout || bezig ? -1 : Math.min(v.length, 5));
+    $('oz-blad').querySelector('.oz-code').outerHTML = ozCodeHtml(fout || v, soort, fout || bezig || $('oz-haal') ? -1 : Math.min(v.length, 5));
   };
   veld.oninput = () => {
     if (bezig) return;
@@ -2994,6 +2998,7 @@ function openCodeBlad(vanStart, code) {
     teken();
     if (v.length < 6) return;
     bezig = true;
+    if ($('oz-haal')) { $('oz-haal').remove(); $('oz-onder').innerHTML = ''; }   // de knop van een ophaallink heeft zijn werk gedaan
     teken();
     ozVraag('haal', JSON.stringify({ code: v })).then(
       r => {
@@ -3021,8 +3026,16 @@ function openCodeBlad(vanStart, code) {
     veld.value = c;
     veld.oninput();
   }, () => {});
-  // Uit een ophaallink: de code staat er al, en het ophalen begint meteen.
-  if (code) { veld.value = code; veld.oninput(); return; }
+  /* Uit een ophaallink: de code staat er al, maar het ophalen wacht op een tik.
+     Een code werkt één keer. Een link opent op een iPhone altijd Safari, en
+     haalde die meteen op, dan was de code op terwijl de sterren in de app op het
+     beginscherm moesten komen -- en het andere toestel zei al "Overgezet". */
+  if (code) {
+    veld.value = code;
+    teken();
+    $('oz-haal').onclick = () => { sndClick(); veld.oninput(); };
+    return;
+  }
   // Zonder Plakken: in dezelfde tik als de knop het veld in, alleen dan opent een
   // telefoon het klavier. Mét Plakken niet: dan schuift het klavier over de knop.
   if (!plak) veld.focus();
@@ -3031,7 +3044,7 @@ function openCodeBlad(vanStart, code) {
    Opent iemand het spel via een link van "Deel link" (#ophalen=482913), dan gaat
    het hekje meteen uit de adresbalk -- anders zou een herlaad of een bladwijzer
    dezelfde, intussen verbruikte code nog eens proberen -- en opent het blad
-   "Van ander toestel" met de code al ingevuld. Ná het spelogo, dat bij het
+   "Van ander toestel" met de code al ingevuld; een tik haalt ze op. Ná het spelogo, dat bij het
    opstarten binnenkomt. */
 function ophaalLinkLees() {
   const c = /[#&]ophalen=(\d{6})(?!\d)/.exec(location.hash || '');

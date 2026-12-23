@@ -1291,6 +1291,8 @@
     position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; /* teken */
     border: 0; background: transparent; color: transparent; caret-color: transparent;
   }
+  /* de knop van een ophaallink, tussen de code en de uitleg: ruimte voor zijn rand en schaduw */
+  .oz-invoer + .oz-groot { margin: 14px 0 20px; }
   .oz-waar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: var(--tx-klein); color: var(--paper-ink-muted); }
   .oz-blad .ab-kbd {
     display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 8px;
