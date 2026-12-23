@@ -1995,7 +1995,7 @@ function runTravel(t) {
   /* Alleen voor de ster die op reis was. Drukt een kind middenin de wandeling op
      terug, dan staat het op de sterrenkeuze en is er geen ster meer (cur = null):
      de kaart van een ster die er niet meer is ombouwen gooide een fout. De
-     voortgang zelf staat al vast -- endLevel heeft p.level gezet -- dus hier valt
+     voortgang zelf staat al vast -- rondShowAf heeft p.level gezet -- dus hier valt
      dan niets meer te doen. */
   const finish = () => { if (P() !== p) return; plaats(); vier(); landingVrij(); };
   /* De laatste show van de laatste uitgebrachte wereld. Er is geen volgende halte

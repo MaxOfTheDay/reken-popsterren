@@ -623,7 +623,7 @@ function vgStand(p) {
      kind dat het allang kon eindeloos hetzelfde spelen. */
   if (zelfGekozen(p.settings)) {
     const s = p.settings;
-    // eens vlot blijft vlot, tot er iets bij komt (p.stap.meer, zie endLevel; een vinkje erbij maakt een nieuwe stap)
+    // eens vlot blijft vlot, tot er iets bij komt (p.stap.meer, zie rondShowAf; een vinkje erbij maakt een nieuwe stap)
     /* Alleen als er ook iets bij kán (zelfVolgende). Een stip waar op haar
        pagina geen knop bij staat, is een vraag zonder antwoord: zo stond hij er
        bij alleen tafels, want die hadden geen "Erbij". */
@@ -1181,7 +1181,7 @@ function stemNotitie(naam) {
    Zelf typen, en pas daarna een hogere grens. Elke stap telt opnieuw
    (grensTipBasis), net als bij de grens. Geeft { soort: 'mode' | 'grens', naar }.
    De antwoordstap ('mode') zet het leerpad zelf, aan het eind van de show
-   (zie DE ANTWOORDSTAP in endLevel); wat de ouder als tip ziet, is dus de grens. */
+   (zie DE ANTWOORDSTAP in rondShowAf); wat de ouder als tip ziet, is dus de grens. */
 const GRENS_LADDER = [10, 20, 100, 1000];
 const GRENS_TIP_SHOWS = 6;
 /* GESPEELDE SHOWS, NIET HALTES. Hier stond: hoeveel haltes vanaf wereld 6 drie
@@ -1210,7 +1210,7 @@ function grensDrieHaltes(p) {
 function grensDrieSterren(p) {
   return typeof p.grensDrie === 'number' ? p.grensDrie : grensDrieHaltes(p);
 }
-// Na een rekenshow (zie endLevel): drie sterren voorbij de laatste rij telt.
+// Na een rekenshow (zie rondShowAf): drie sterren voorbij de laatste rij telt.
 function telGrensDrie(p, sterren) {
   if (sterren < 3 || padNu(p) !== 'alles') return;
   p.grensDrie = grensDrieSterren(p) + 1;

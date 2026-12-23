@@ -29704,6 +29704,7 @@ function antwoordGoed(q, p, btnEl) {
     + (encore || q.gold || streakBonus ? ' ' + pick(['Super!', 'Knap gedaan!', 'Wauw!']) : '');
   const trofees = checkTrophies(p);
   if (trofees.length) { save(); updateTroDot(); }
+  laatsteAntwoord();
   const g = G;
 
 
@@ -29822,6 +29823,7 @@ function tweedeMisser(q, p, btnEl) {
   else if (q.kind === 'chain') updateChainAcc(p, false, false);
   else if (q.count) updateCountAcc(p, false, false);
   save();
+  laatsteAntwoord();
   if (btnEl) btnEl.classList.add('bad');
 
 
@@ -30251,17 +30253,18 @@ function zelfdePodium() {
   const boven = zaal.offsetHeight && onderkant(zaal) <= onderkant(som) - som.offsetHeight;
   blok.style.minHeight = boven ? som.offsetHeight + 'px' : '';
 }
-function endLevel(success) {
-  stopSpot();
 
 
 
-  $('screen-game').classList.add('eindigt');
-  $('end-progress').innerHTML = $('qprogress').innerHTML;
-  document.querySelector('#screen-end .result-card').classList.toggle('mislukt', !success);
-  zelfdePodium();
-  const p = P();
-  const lvl = G.lvl;
+
+
+
+
+
+
+function rondShowAf(success) {
+  if (G.uitkomst) return G.uitkomst;
+  const p = P(), lvl = G.lvl;
   applyRampUpdates(p, G);
   const faseVoor = G.count ? countLiveStage(p) : 0;
   const stapVoor = stapSleutel(p);
@@ -30303,6 +30306,37 @@ function endLevel(success) {
 
 
 
+
+  const fanBonus = Math.floor(G.fan / 25);
+  if (fanBonus > 0) p.diamonds += fanBonus;
+  let r = null, groei = null;
+  if (success) {
+    r = applyShowResult(p, lvl, worldFor(lvl), showStars(G));
+    groei = groeiMoment(p, G, faseVoor, nieuweRij, antwoordStap);
+  }
+
+  if (groei || !success) save();
+  return (G.uitkomst = { r, groei, fanBonus });
+}
+
+function laatsteAntwoord() { if (G.idx === G.total - 1) rondShowAf(G.errors < MIS_GRENS); }
+function endLevel(success) {
+  stopSpot();
+
+
+
+  $('screen-game').classList.add('eindigt');
+  $('end-progress').innerHTML = $('qprogress').innerHTML;
+  document.querySelector('#screen-end .result-card').classList.toggle('mislukt', !success);
+  zelfdePodium();
+  const p = P();
+  const lvl = G.lvl;
+
+
+  const { r, groei, fanBonus } = rondShowAf(success);
+
+
+
   let feest = null;
 
   let zin = null;
@@ -30311,12 +30345,6 @@ function endLevel(success) {
   const wl = worldFor(lvl);
   $('end-lvl-label').innerHTML = `${wl.world.icon} ${esc(korteNaam(wl.world))}`
     + `<span class="world-sub">Show ${wl.nr} / ${wl.levels}</span>`;
-
-
-
-
-  const fanBonus = Math.floor(G.fan / 25);
-  if (fanBonus > 0) p.diamonds += fanBonus;
   const verdiend = G.earned + fanBonus;
   let opbrengst = verdiend;
   let wens = null;
@@ -30326,10 +30354,6 @@ function endLevel(success) {
   applyVenue($('screen-end'), wl.world, lvl);
   naShowLvl = lvl;
   if (success) {
-
-
-
-    const r = applyShowResult(p, lvl, wl, showStars(G));
     const { stars, beter, bonus } = r;
 
 
@@ -30378,7 +30402,6 @@ function endLevel(success) {
     mile.innerHTML = '';
 
 
-    const groei = groeiMoment(p, G, faseVoor, nieuweRij, antwoordStap);
     if (groei) {
 
       if (groei.rij !== false) nieuwTeTonen[cur] = groei.id;
@@ -30428,8 +30451,6 @@ function endLevel(success) {
     finaleDance('end-avatar', 4, true, finaleReeks(G && G.pasjes, 3, stars === 3));
   } else {
 
-
-    save();
     $('end-title').textContent = '🎭 Bijna!';
     zin = 'Bijna! Probeer nog eens.';
     $('end-stars').textContent = '💪';

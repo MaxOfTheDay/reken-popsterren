@@ -1311,7 +1311,7 @@ function moeilijkheid(perf, s) {
    dus "tot 50" gaf een kind dat net nog tot twintig rekende meteen 37 + 12.
    Nu klimt het plafond in WEN_SHOWS shows van
    WEN_VAN naar 1: van twintig naar vijftig begint dus rond de dertig. s.wennen
-   telt af (zie endLevel) en wordt gezet als de grens omhoog gaat, met de tip of
+   telt af (zie rondShowAf) en wordt gezet als de grens omhoog gaat, met de tip of
    op de open themakaart (zie grensOmhoog). Omlaag is meteen: kleiner hoeft niet te wennen. */
 const WEN_SHOWS = 8, WEN_VAN = 0.6;
 function wenPlafond(s) {

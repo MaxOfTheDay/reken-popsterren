@@ -16,7 +16,8 @@
  *   D  er komt later een wereld bij    -> die is leeg en wordt de nieuwe grens
  *   E  handmatig terugbladeren         -> raakt de voortgang niet aan
  *   F  twee werelden tegelijk erbij    -> de eerste wordt de grens, de tweede volgt
- * plus de eenmalige opruiming van een bestaande save uit die oude staart.
+ * plus de eenmalige opruiming van een bestaande save uit die oude staart (G), en
+ * een echte show van antwoordknop tot opslag (H).
  *
  * Draaien:
  *   npm run test:voortgang      (of: npm test voor alle suites)
@@ -353,6 +354,81 @@ function check(ok, label, detail) {
     check(!nieuw.uit.length && nieuw.grensIsNietDeze && nieuw.eerste === nieuw.verwachtEerste
        && nieuw.sterrenDaar === 0,
       'G · een wereld die later op die levelnummers komt, begint leeg', JSON.stringify(nieuw));
+    await ctx.close();
+  }
+
+  /* ================= H · Van het laatste antwoord naar de opslag =================
+     Een echte show, met de antwoordknoppen, en dan lezen wat er op schijf staat --
+     niet wat er in het geheugen staat. De sterren werden pas door het eindscherm
+     bewaard: wie na de laatste som de app dichtdeed, hield de 💎 en was de show
+     kwijt. Geen enkele suite zag dat, want ze zetten p.stars allemaal zelf. */
+  {
+    const { ctx, page } = await fresh(() => {
+      const q = defaultProfile('Mia', 'dress_roze', { perLevel: 5 });
+      localStorage.setItem(LS_KEY, JSON.stringify({ sound: false, haptics: false, schemaV: SCHEMA_V, profiles: { p1: q } }));
+    });
+    const schijf = () => page.evaluate(() => {
+      const q = JSON.parse(localStorage.getItem(LS_KEY)).profiles.p1;
+      return { ster: q.stars[1] || 0, level: q.level, dia: q.diamonds, shows: (q.recent || []).length, scherm: document.querySelector('.screen.active').id };
+    });
+    // Speelt show 1. mis: zoveel vragen eerst één keer fout; gemist: zoveel vragen twee keer.
+    // Stopt meteen na het laatste antwoord, in dezelfde taak: wat er dan op schijf staat telt.
+    const speel = async (mis = 0, gemist = 0) => {
+      await page.evaluate(() => { selectProfile('p1'); startLevel(1); });
+      const vragen = await page.evaluate(() => __game().total);
+      for (let i = 0; i < vragen; i++) {
+        await page.waitForFunction(n => __game() && __game().idx === n && !__game().lock
+          && document.querySelector('#screen-game.active .choice-btn'), i, { timeout: 15000 });
+        const twee = i < gemist;
+        const uit = await page.evaluate(([fout, laatste]) => {
+          const q = __game().qs[__game().idx], knop = goed => [...document.querySelectorAll('.choice-btn')]
+            .find(b => (Number(b.dataset.v) === q.ans) === goed && !b.disabled);
+          for (let k = 0; k < fout; k++) knop(false).click();
+          if (fout < 2) knop(true).click();
+          if (!laatste) return null;
+          const s = JSON.parse(localStorage.getItem(LS_KEY)).profiles.p1;
+          return { ster: s.stars[1] || 0, level: s.level, dia: s.diamonds, scherm: document.querySelector('.screen.active').id };
+        }, [twee ? 2 : i < mis ? 1 : 0, i === vragen - 1]);
+        if (uit) return uit;
+        if (twee) {   // na een tweede misser gaat het pas verder met een tik op het goede antwoord
+          await page.waitForSelector('.wijs-hand', { timeout: 8000 });
+          await page.evaluate(() => nextStep());
+        }
+      }
+    };
+    const eindscherm = () => page.waitForSelector('#screen-end.active', { timeout: 15000 });
+
+    const raak = await speel();
+    check(raak.scherm === 'screen-game' && raak.ster === 3 && raak.level === 2,
+      'H · na het laatste antwoord staat de show meteen op schijf, vóór het eindscherm', JSON.stringify(raak));
+    await eindscherm();
+    const eind = await schijf();
+    check(eind.dia === raak.dia && eind.level === 2 && eind.shows === 1,
+      'H · en het eindscherm telt hem niet nog een keer', JSON.stringify([raak, eind]));
+    const teller = await page.waitForFunction(d => document.getElementById('end-diamonds').textContent.includes(String(d)),
+      eind.dia, { timeout: 8000 }).then(() => true, () => false);
+    check(teller, 'H · de teller op het eindscherm komt uit op wat er bewaard is', String(eind.dia));
+
+    const slechter = await speel(3);
+    check(slechter.ster === 3 && slechter.level === 2 && slechter.dia > eind.dia,
+      'H · een mindere herkansing laat de oude sterren staan', JSON.stringify(slechter));
+    await page.reload();   // de app gaat dicht vóór het eindscherm
+    await page.waitForSelector('.screen.active');
+    const na = await schijf();
+    check(na.ster === 3 && na.level === 2 && na.dia === slechter.dia && na.shows === 2,
+      'H · dichtdoen vóór het eindscherm kost niets', JSON.stringify([slechter, na]));
+
+    await page.evaluate(() => { const q = db.profiles.p1; q.stars = {}; q.level = 1; save(); });
+    const twee = await speel(2);
+    check(twee.ster === 2, 'H · twee keer niet meteen goed van de vijf is twee sterren', JSON.stringify(twee));
+    await eindscherm();
+
+    await page.evaluate(() => { const q = db.profiles.p1; q.stars = {}; q.level = 1; save(); });
+    const bijna = await speel(0, 3);
+    check(bijna.ster === 0 && bijna.level === 1, 'H · drie gemiste vragen geven geen ster', JSON.stringify(bijna));
+    await eindscherm();
+    const naBijna = await schijf();
+    check(naBijna.shows === 4 && naBijna.ster === 0, 'H · en "Bijna!" telt één keer als show', JSON.stringify(naBijna));
     await ctx.close();
   }
 
