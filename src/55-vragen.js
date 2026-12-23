@@ -1307,6 +1307,21 @@ function moeilijkheid(perf, s) {
   const skillAdj = ((perf == null ? 0.5 : perf) - 0.5) * 0.5;
   return Math.max(0.2, Math.min(1, 1 + skillAdj, wenPlafond(s)));
 }
+/* Tot welk getal er nu gerekend wordt, binnen haar grens. Onder de tien gaat het
+   niet: dan kan geen som meer over het tiental, en dat is vaak net de rij.
+   BEHALVE OP TOT 10. Daar hield die bodem alles op tien, en kreeg juist het kind
+   dat het het moeilijkst heeft nooit een lichtere som -- lager dan deze rij is er
+   niet. Dus zakt het daar mee, van 10 (perf 0.5) naar TOT10_ONDER (0.2 en lager).
+   zonderZak: de honderdtallen (tot 1000) rekenen ook met tot 10, maal honderd;
+   daar is lichter niet kleiner maar een rij terug. */
+const TOT10_ONDER = 6, TOT10_PERF = 0.2;
+function plafondNu(s, perf) {
+  if (s.max <= 10 && !s.zonderZak) {
+    const zak = Math.max(0, Math.min(1, (0.5 - (perf == null ? 0.5 : perf)) / (0.5 - TOT10_PERF)));
+    return Math.round(10 - zak * (10 - TOT10_ONDER));
+  }
+  return Math.max(10, Math.round(s.max * moeilijkheid(perf, s)));
+}
 /* Wennen aan een hogere grens. Een bereik-rij speelt meteen zijn hele bereik,
    dus "tot 50" gaf een kind dat net nog tot twintig rekende meteen 37 + 12.
    Nu klimt het plafond in WEN_SHOWS shows van
@@ -1366,7 +1381,7 @@ function overTiental(a, b, c, op) {
 function genTriple(s, lvl, perf, op) {
   // Zo krijgt een kind dat worstelt lichtere sommen en een sterk kind wat pittigere.
   const t = moeilijkheid(perf, s);
-  let effMax = Math.max(10, Math.round(s.max * t)); // binnen ingestelde grens
+  let effMax = plafondNu(s, perf);
   const tables = s.tables.length ? s.tables : [2, 5, 10];
   let a, b, c, sym;
   if ((op === '+' || op === '-') && s.max > 100) {
@@ -1376,7 +1391,7 @@ function genTriple(s, lvl, perf, op) {
        dezelfde som een maat kleiner, keer tien of honderd -- dus wordt "over
        het tiental" vanzelf "over het honderdtal" (38 + 5 -> 380 + 50). */
     const stap = s.honderdtallen && Math.random() < (s.honderdtallen === 'altijd' ? 1 : HONDERDTALLEN_VAAK) ? 100 : 10;
-    const k = genTriple({ ...s, max: s.max / stap, tientallen: false, honderdtallen: false }, lvl, perf, op);
+    const k = genTriple({ ...s, max: s.max / stap, tientallen: false, honderdtallen: false, zonderZak: true }, lvl, perf, op);
     return { ...k, a: k.a * stap, b: k.b * stap, c: k.c * stap, effMax: k.effMax * stap };
   }
   if (op === '+' || op === '-') {
@@ -1446,7 +1461,7 @@ function genMissing(s, lvl, perf, op) {
     return { ...k, ans: k.ans * 10, tmpl: k.tmpl.replace(/\d+/g, n => n * 10) };
   }
   if (op === '+' || op === '-') {
-    const effMax = Math.max(10, Math.round(s.max * moeilijkheid(perf, s)));
+    const effMax = plafondNu(s, perf);
     let a, b, c, poging = 0;
     do {
       b = Math.random() < 0.1 ? 1 : rnd(2, effMax - 1);
@@ -1469,8 +1484,7 @@ function genChain(s, lvl, perf) {
     const k = genChain({ ...s, max: s.max / 10 }, lvl, perf);
     return { ...k, ans: k.ans * 10, tmpl: k.tmpl.replace(/\d+/g, n => n * 10) };
   }
-  const t = moeilijkheid(perf, s);
-  const effMax = Math.max(10, Math.round(s.max * t));
+  const effMax = plafondNu(s, perf);
   const cap = Math.max(1, Math.floor(effMax / 2));
   let a, b, c, sum, tries = 0;
   do {

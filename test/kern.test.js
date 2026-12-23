@@ -48,6 +48,7 @@
  *   TW toasts                           -> elke toast gaat vanzelf weg, behalve wie op een tik of het volgende antwoord wacht
  *   VS kapotte instellingen             -> een bewerkte back-up laat de app niet bevriezen, de voortgang blijft
  *   VV kapotte voortgang                -> diamanten, sterren en level weer getallen binnen de regels
+ *   TT lichter op Tot 10                -> de laagste rij wordt kleiner als het niet lukt
  *   DP de pauze van drie getallen       -> loopt na drie shows af, ook voor wie al vastzat
  *   VN een nieuw veld                   -> elk veld van een verse ster krijgt een oude save ook, of staat hier met reden
  *
@@ -1564,6 +1565,29 @@ zaak('X', () => {
   app.grensOmhoog(s, 50); app.grensOmhoog(s, 20);
   check(s.wennen === 0, 'X · omlaag hoeft niet te wennen', JSON.stringify(s));
   check(app.moeilijkheid(0.5) === 1, 'X · zonder instellingen: het hele bereik', '');
+});
+
+/* Lichter op Tot 10: de laagste rij, dus het spel moet het hier zelf kleiner maken. */
+zaak('TT', () => {
+  const { app, p } = verseSter('Tien');
+  const inst = app.vraagInst(p);
+  check(inst.max === 10, 'TT · een verse ster begint op Tot 10', String(inst.max));
+  const reeks = [1, 0.7, 0.5, 0.4, 0.3, 0.2, 0].map(v => app.plafondNu(inst, v));
+  check(reeks.join() === '10,10,10,9,7,6,6', 'TT · tot tien zolang het gaat, en lager naarmate het minder lukt', reeks.join());
+  const grootste = perf => {
+    let som = 0, hoogst = 0, stuk = '';
+    for (let i = 0; i < 600; i++) for (const maak of [() => app.genQuestion(inst, 1, perf), () => app.genMissing(inst, 1, perf, i % 2 ? '+' : '-'), () => app.genChain(inst, 1, perf)]) {
+      const q = maak(), n = Math.max(q.ans, ...q.tmpl.match(/\d+/g).map(Number));
+      som += n; hoogst = Math.max(hoogst, n);
+      const keus = app.makeChoices(q, app.keuzeGrens(q, inst));
+      if (q.ans < 0 || new Set(keus).size !== keus.length || !keus.includes(q.ans) || keus.length < 4) stuk = q.tmpl + ' ' + keus;
+    }
+    return { gem: som / 1800, hoogst, stuk };
+  };
+  const goed = grootste(0.8), zwak = grootste(0.1);
+  check(zwak.gem < goed.gem - 1 && zwak.hoogst === 6 && goed.hoogst === 10, 'TT · wie het moeilijk heeft krijgt kleinere sommen', JSON.stringify([goed, zwak]));
+  check(!goed.stuk && !zwak.stuk, 'TT · met vier verschillende antwoorden erbij', goed.stuk || zwak.stuk);
+  check(app.plafondNu({ max: 20 }, 0) === 15 && app.plafondNu({ max: 10, zonderZak: true }, 0) === 10, 'TT · de andere rijen blijven zoals ze waren', '');
 });
 
 zaak('Y', () => {

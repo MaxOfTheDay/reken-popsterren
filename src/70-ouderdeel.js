@@ -669,6 +669,23 @@ function stemRijHtml(p) {
     : `<button class="gear-item stem-rij stem-notitie" id="stem-aan" type="button" role="switch" aria-checked="false">${binnen}`
       + '<span class="gi-state off">Uit</span></button>';
 }
+/* TOT 10 IS NOG LASTIG. Lukt een stap niet, dan maakt het spel de sommen zelf
+   lichter en hoeft een ouder niets. Maar onder Tot 10 ligt geen makkelijker rij
+   meer: wat eraan voorafgaat is tellen, en dat is een andere modus, die alleen de
+   ouder kan kiezen. Dus dan, en alleen dan, één rustige regel, die haar blad
+   opent bij Tellen | Rekenen. Alleen als ze niets anders oefent dan plus en min:
+   anders is niet te zeggen of het daaraan lag. */
+function tot10Lastig(p) {
+  const s = p.settings, u = uitdagingStand(p);
+  return s.track !== 'count' && !!u && u.stand === 'pittig'
+    && themasAan(s).join() === 'rekenen' && vraagInst(p).max <= 10;
+}
+function tot10RijHtml(p) {
+  if (!tot10Lastig(p)) return '';
+  return '<button class="gear-item stem-rij" id="tot10-lastig" type="button"><span class="gi-ico" aria-hidden="true">🌱</span>'
+    + '<span class="gi-label">Tot 10 is nog lastig<span class="gi-sub">De sommen worden nu kleiner. Eerst tellen kan ook.</span></span>'
+    + '<span class="gi-pijl" aria-hidden="true">›</span></button>';
+}
 /* Het leerpad van rekenen staat in 55-vragen (LEERPAD, padRijen): de themakaart
    tekent die rijen, met naam en voorbeeld, dicht om te lezen en open om aan te
    passen. OVERSLAAN IS GEEN
@@ -1565,7 +1582,7 @@ function themaKaartHtml(s, p, show) {
   const kleinKop = t => kaartKop(t).replace('class="kaart-kop"', 'class="kaart-kop klein"');
   const modus = `<div class="oe-seg" id="set-modus" data-instelling="modus">${chip('pad', 'Leerpad', !vrij)}${chip('vrij', 'Zelf kiezen', vrij)}</div>`;
   return `${tellen ? '' : `
-    <div class="set-card oefen-kaart primary wat-kaart" data-kaart="wat">${p ? stemRijHtml(p) : ''}${kleinKop(`Wat oefent ${naam}?`)}${themaTegels(s, '')}</div>`}
+    <div class="set-card oefen-kaart primary wat-kaart" data-kaart="wat">${p ? stemRijHtml(p) + tot10RijHtml(p) : ''}${kleinKop(`Wat oefent ${naam}?`)}${themaTegels(s, '')}</div>`}
     <div class="set-card oefen-kaart primary modus-kaart" data-kaart="hoe">${tellen && p ? stemRijHtml(p) : ''}${kleinKop(`Hoe oefent ${naam}?`)}${regel('Niveau', modus)}${
       (show ? show.regels : []).map(([l, h, b]) => regel(l, h, b)).join('')}</div>`;
 }
@@ -2446,6 +2463,7 @@ function bindSettings(p, s) {
   on('set-newstar', 'onclick', () => naTik(() => openNewStar('settings')));
   // het geluid aan, vanaf de notitie op haar pagina (zie stemNotitie): dezelfde
   // schakelaar als op het overzicht, en dan staat de notitie er niet meer
+  on('tot10-lastig', 'onclick', () => { sndClick(); openWieBlad(); });
   on('stem-aan', 'onclick', () => { if (!db.sound) toggleSound(); renderSettings(); });
   on('set-sound', 'onclick', toggleSound);
   on('set-alsapp', 'onclick', () => openAppBlad(false));
