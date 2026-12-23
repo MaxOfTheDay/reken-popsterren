@@ -615,19 +615,24 @@ function stemStartWacht(isAf) {
    (die maakt het spel zelf), en zonder teken leek het spel stuk. Dus wordt de
    🔊 onder de telvraag een 🔇, en wie erop tikt krijgt één korte uitleg voor
    de ouder (zie replayPrompt). Zodra er weer een zin begint, staat hij terug.
-   Alleen na een echte weigering van het toestel; nooit omdat het geluid uit
-   staat of omdat er nog niet getikt is. */
+   stemStuk is alleen een echte weigering van het toestel; niet dat het geluid
+   uit staat of dat er nog niet getikt is. Staat het geluid uit, dan is de knop
+   óók een 🔇 (herhaalKnopZet): een 🔊 die bij een tik niets doet, leest als stuk. */
 let stemStuk = false;
 // wat de ouder te doen heeft, op twee plekken: de 🔇 en Voor ouders
 const STEM_STUK_ZIN = 'Speelt er muziek via een andere app of box? Zet die even op pauze.';
 function stemZegtHet(ja) {
   if (stemStuk === !ja) return;
   stemStuk = !ja;
+  herhaalKnopZet();
+}
+function herhaalKnopZet() {
   const b = $('btn-replay');
   if (!b) return;
-  b.textContent = ja ? '🔊' : '🔇';
-  b.classList.toggle('stuk', !ja);
-  const lab = ja ? 'Nog eens voorlezen' : 'Geen stem';
+  const stil = stemStuk || !db.sound;
+  b.textContent = stil ? '🔇' : '🔊';
+  b.classList.toggle('stuk', stil);
+  const lab = !stil ? 'Nog eens voorlezen' : db.sound ? 'Geen stem' : 'Geluid staat uit';
   b.setAttribute('aria-label', lab);
   b.title = lab;
 }
@@ -752,6 +757,7 @@ function renderGeluid() {
   };
   setRow('set-sound', 'set-sound-state', db.sound, '🔊', '🔇');
   setRow('quit-sound', 'quit-sound-state', db.sound, '🔊', '🔇');
+  herhaalKnopZet();   // en de knop onder de telvraag
 }
 
 /* ================= Avatar (SVG) ================= */

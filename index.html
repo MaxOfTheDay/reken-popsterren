@@ -4845,6 +4845,9 @@
     background: var(--purple-input-bottom); color: var(--c-white); font-size: var(--tx-label); font-weight: 700;
     box-shadow: 0 0 0 2px var(--c-white); animation: cpop .3s ease; }
 
+  .tap-obj.kijk-hier .cg-obj { animation: ja var(--t-ja) var(--ease-plop); }
+  .tap-obj .wijs-hand { right: -12px; bottom: -20px; font-size: 38px; }
+
   .count-tiles.wacht { opacity: .4; pointer-events: none; transition: opacity var(--t-snel); }
   .cq-listen { font-size: 56px; animation: earwiggle 1.4s ease-in-out infinite; }
   @keyframes earwiggle { 0%,100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
@@ -5089,7 +5092,7 @@
   }
   @keyframes wijsIn { from { opacity: 0; transform: translateY(10px) scale(.7); } }
   @media (prefers-reduced-motion: reduce) {
-    .choice-btn.good, .count-tile.good, :is(.choice-btn, .count-tile).good.kijk-hier, .wijs-hand { animation: none; }
+    .choice-btn.good, .count-tile.good, :is(.choice-btn, .count-tile).good.kijk-hier, .tap-obj.kijk-hier .cg-obj, .wijs-hand { animation: none; }
     .choice-btn.good::before, .count-tile.good::before { display: none; }
   }
 
@@ -17788,17 +17791,22 @@ function stemStartWacht(isAf) {
 
 
 
+
 let stemStuk = false;
 
 const STEM_STUK_ZIN = 'Speelt er muziek via een andere app of box? Zet die even op pauze.';
 function stemZegtHet(ja) {
   if (stemStuk === !ja) return;
   stemStuk = !ja;
+  herhaalKnopZet();
+}
+function herhaalKnopZet() {
   const b = $('btn-replay');
   if (!b) return;
-  b.textContent = ja ? '🔊' : '🔇';
-  b.classList.toggle('stuk', !ja);
-  const lab = ja ? 'Nog eens voorlezen' : 'Geen stem';
+  const stil = stemStuk || !db.sound;
+  b.textContent = stil ? '🔇' : '🔊';
+  b.classList.toggle('stuk', stil);
+  const lab = !stil ? 'Nog eens voorlezen' : db.sound ? 'Geen stem' : 'Geluid staat uit';
   b.setAttribute('aria-label', lab);
   b.title = lab;
 }
@@ -17923,6 +17931,7 @@ function renderGeluid() {
   };
   setRow('set-sound', 'set-sound-state', db.sound, '🔊', '🔇');
   setRow('quit-sound', 'quit-sound-state', db.sound, '🔊', '🔇');
+  herhaalKnopZet();
 }
 
 
@@ -21265,14 +21274,21 @@ function hubWissel(van, naar) {
 
 
 
+
+
 function dressBarMee(van) {
   if (!van || van.id !== 'screen-dress') return;
   const bar = $('dress-bar');
   if (!bar || !bar.animate || motionOff() || !bar.innerHTML) return;
   bar.style.display = 'flex';
-  const op = () => { bar.getAnimations().forEach(a => a.cancel()); bar.style.display = 'none'; };
   const a = bar.animate([{ opacity: 1 }, { opacity: 0 }],
     { duration: MOTION.weg, easing: MOTION.uit, fill: 'forwards' });
+
+  const op = () => {
+    if (a.playState === 'idle') return;
+    a.cancel();
+    if (!$('screen-dress').classList.contains('active')) bar.style.display = 'none';
+  };
   a.onfinish = op;
   setTimeout(op, MOTION.weg + MOTION.vangnet);
 }
@@ -27393,6 +27409,7 @@ function bindTap(card, q, drawId) {
   knopTik(card, '.tap-obj', b => {
     if (!G || !G.count || drawId !== countDrawId || b.classList.contains('geteld')) return;
     geteld++;
+    card.querySelectorAll('.wijs-hand').forEach(h => h.remove());
     b.classList.add('geteld');
     b.dataset.nr = cijfers ? geteld : '✓';
     sndClick();
@@ -27402,6 +27419,29 @@ function bindTap(card, q, drawId) {
     if (rij) rij.classList.remove('wacht');
     speak(numWord(geteld) + '! Hoeveel zijn het er?', { rate: 0.95 });
   });
+
+
+
+
+
+  if (!q.getikt) setTimeout(() => {
+    if (G && G.count && drawId === countDrawId && !geteld && !G.lock) wijsTikTel(false);
+  }, TIKTEL_STIL);
+}
+const TIKTEL_STIL = 3500;
+function wijsTikTel(wip) {
+  const nog = [...document.querySelectorAll('#question-text .tap-obj:not(.geteld)')];
+  if (!nog.length) return;
+  if (!document.querySelector('#question-text .wijs-hand')) {
+    const hand = document.createElement('span');
+    hand.className = 'wijs-hand';
+    hand.setAttribute('aria-hidden', 'true');
+    hand.textContent = '👆';
+    nog[0].appendChild(hand);
+  }
+  if (!wip) return;
+  nog.forEach(b => b.classList.remove('kijk-hier'));
+  requestAnimationFrame(() => nog.forEach(b => b.classList.add('kijk-hier')));
 }
 
 
@@ -27594,7 +27634,13 @@ function telTegelsHTML(q) {
 }
 function renderCountAnswers(q, area) {
   area.innerHTML = telTegelsHTML(q);
-  knopTik(area, '.count-tile', b => submitAnswer(parseInt(b.dataset.v, 10), b));
+  knopTik(area, '.count-tile', b => {
+
+    if (b.closest('.wacht')) { wijsTikTel(true); return; }
+    submitAnswer(parseInt(b.dataset.v, 10), b);
+  });
+
+  if (!area._wijst) { area._wijst = true; area.addEventListener('pointerup', () => { if (area.querySelector('.count-tiles.wacht')) wijsTikTel(true); }); }
 }
 
 function countAlong(objs, n, lead, drawId) {
@@ -27630,6 +27676,10 @@ function replayPrompt() {
 
 
   if (!hasSpeech()) { showNotice('🔇 Geen stem', 'Deze browser kan niet voorlezen. Open Rekensterren in Chrome of Safari.'); return; }
+  if (!db.sound) {
+    showNotice('🔇 Geluid staat uit', 'In deze show worden de vragen voorgelezen.', '🔊 Geluid aan', () => { if (!db.sound) toggleSound(); leesVraagOpnieuw(); });
+    return;
+  }
   if (stemStuk) { showNotice('🔇 Geen stem', STEM_STUK_ZIN, '🔊 Probeer opnieuw', () => { stemOpnieuwKiezen(); leesVraagOpnieuw(); }); return; }
   leesVraagOpnieuw();
 }
@@ -29217,6 +29267,7 @@ function drawQuestion() {
 
 
   if (G.count && !hasSpeech()) { stemZegtHet(false); meldFout('stem: geen spraak'); }
+  herhaalKnopZet();
   somVluchtWeg();
   if (G.count) {
 
@@ -29334,8 +29385,15 @@ function numpadPress(n) {
   if (n !== 'del') { const vak = document.querySelector('#question-text .q-blank'); if (vak) vak.classList.add('tikt'); }
 }
 document.addEventListener('keydown', e => {
-  if (!G || G.lock) return;
-  if (!$('screen-game').classList.contains('active')) return;
+  if (!G || !$('screen-game').classList.contains('active')) return;
+
+  if (e.key === 'Enter' && !e.repeat && wachtOpVerder() && !$('quit-modal').classList.contains('open')
+    && document.activeElement === document.body) {
+    e.preventDefault();
+    nextStep();
+    return;
+  }
+  if (G.lock) return;
   if (G.mode !== 'typ') return;
   if (e.key >= '0' && e.key <= '9') numpadPress(e.key);
   else if (e.key === 'Backspace') numpadPress('del');
@@ -29909,7 +29967,7 @@ const ONTHUL = 300, VERDER_NA = 600;
 
 
 function toonVerder(doel) {
-  if (!doel) { showToast('👉', nextStep, null, 'teken'); return; }
+  if (!doel) { showToast('👉', nextStep, null, 'teken'); verderZonderVinger($('answer-area')); return; }
   const hand = document.createElement('span');
   hand.className = 'wijs-hand';
   hand.setAttribute('aria-hidden', 'true');
@@ -29926,6 +29984,29 @@ function toonVerder(doel) {
     doel.classList.remove('kijk-hier');
     requestAnimationFrame(() => doel.classList.add('kijk-hier'));
   };
+  verderZonderVinger(doel);
+}
+
+
+
+
+
+
+
+let verderWacht = null;
+function wachtOpVerder() { return !!verderWacht && !!G && G.lock && $('tap-veil').onclick === verderWacht.veeg; }
+function verderZonderVinger(vlak) {
+  const dit = verderWacht = { veeg: $('tap-veil').onclick };
+  const verder = e => {
+    vlak.removeEventListener('click', verder, true);
+    if (verderWacht !== dit || !wachtOpVerder()) return;
+    e.stopPropagation();
+    e.preventDefault();
+    nextStep();
+  };
+  vlak.addEventListener('click', verder, true);
+  const nu = document.activeElement;
+  if (nu && nu !== vlak && nu.matches('#answer-area button:focus-visible') && vlak.matches('button')) vlak.focus({ preventScroll: true });
 }
 
 

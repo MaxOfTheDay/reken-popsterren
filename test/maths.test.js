@@ -859,6 +859,61 @@ const APPLY = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a 
     await ctx.close();
   }
 
+  /* ================= Verder zonder vinger =================
+     Na een tweede misser ligt er een vel over het scherm dat elke vinger vangt.
+     Wie met het toetsenbord of een schermlezer speelt, moet er ook voorbij: met
+     Enter op de groene knop, en bij typen met Enter overal. En die ene toets mag
+     niet ook de volgende som beantwoorden. */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, reducedMotion: 'reduce' });
+    await cacheFonts(ctx);
+    const p5 = await ctx.newPage();
+    p5.on('pageerror', e => pageErrors.push('PAGEERROR ' + e.message));
+    await p5.goto(APP_URL + '&demo&star=p1');
+    await p5.waitForFunction(() => typeof startLevel === 'function');
+    const wijst = () => p5.waitForFunction(() => G.lock && document.getElementById('tap-veil').style.display === 'block');
+    const stand = () => p5.evaluate(() => ({ idx: G.idx, lock: G.lock, pogingen: !!G.retried, uitslag: G.uitslag[G.idx] || null }));
+    const verder = (s, voor) => s.idx === voor + 1 && !s.lock && !s.pogingen && !s.uitslag;
+    // kiezen: Tab en Enter
+    await p5.evaluate(() => { P().settings.mode = 'kies'; startLevel(P().level); });
+    await p5.waitForFunction(() => document.querySelector('#screen-game.active .choice-btn') && !G.lock);
+    await p5.keyboard.press('Tab');
+    const voor = (await stand()).idx;
+    for (let i = 0; i < 2; i++) {
+      await p5.evaluate(() => [...document.querySelectorAll('.choice-btn')].find(b => !b.disabled && !b.classList.contains('bad') && +b.dataset.v !== G.qs[G.idx].ans).focus());
+      await p5.keyboard.press('Enter');
+    }
+    await wijst();
+    const focus = await p5.evaluate(() => document.activeElement.classList.contains('good'));
+    check(focus, 'zonder vinger: na de tweede misser staat de focus op het goede antwoord', String(focus));
+    await p5.keyboard.press('Enter');
+    let s = await stand();
+    check(verder(s, voor), 'zonder vinger: Enter op het groene antwoord gaat verder, en beantwoordt de volgende som niet', JSON.stringify(s));
+    // een schermlezer: een click op de knop zelf
+    await p5.evaluate(() => { const f = [...document.querySelectorAll('.choice-btn')].filter(b => +b.dataset.v !== G.qs[G.idx].ans); submitAnswer(+f[0].dataset.v, f[0]); submitAnswer(+f[1].dataset.v, f[1]); });
+    await wijst();
+    await p5.evaluate(() => document.querySelector('.choice-btn.good').click());
+    s = await stand();
+    check(verder(s, voor + 1), 'zonder vinger: een schermlezer gaat verder met de groene knop', JSON.stringify(s));
+    // typen: Enter waar je ook staat
+    await p5.evaluate(() => { P().settings.mode = 'typ'; startLevel(P().level); });
+    await p5.waitForFunction(() => document.querySelector('#screen-game.active .num-btn') && !G.lock && G.mode === 'typ');
+    await p5.evaluate(() => document.activeElement.blur());
+    const fout = await p5.evaluate(() => String(G.qs[G.idx].ans === 1 ? 2 : 1));
+    for (let i = 0; i < 2; i++) { await p5.keyboard.press(fout); await p5.keyboard.press('Enter'); }
+    s = await stand();
+    check(s.idx === 0 && s.lock, 'zonder vinger: bij typen blijft de som eerst staan', JSON.stringify(s));
+    await wijst();
+    await p5.keyboard.press('Enter');
+    s = await stand();
+    check(verder(s, 0), 'zonder vinger: en dan gaat Enter verder', JSON.stringify(s));
+    // de luisteraar van toen doet niets meer: ✔ op het toetsenblok antwoordt gewoon weer
+    await p5.evaluate(() => { numpadPress(1); document.querySelector('.num-btn[data-n="ok"]').click(); });
+    s = await stand();
+    check(s.pogingen || s.uitslag, 'zonder vinger: daarna telt ✔ weer gewoon als antwoord', JSON.stringify(s));
+    await ctx.close();
+  }
+
   /* ================= Nog één keer =================
      Een som die niet in één keer goed ging, komt twee vragen later terug (zie
      planTerug). Hij kost geen ster, geen "Bijna!", en de motor telt hem niet. */

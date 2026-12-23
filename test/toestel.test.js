@@ -173,6 +173,32 @@ RIJEN['geen spraak'] = async browser => {
   await ctx.close();
 };
 
+RIJEN['geluid staat uit'] = async browser => {
+  const { ctx, pg, fouten } = await pagina(browser, () => {
+    document.addEventListener('DOMContentLoaded', () => {
+      window.__zinnen = [];
+      speechSynthesis.speak = u => { window.__zinnen.push(u.text); setTimeout(() => { if (u.onstart) u.onstart(); if (u.onend) u.onend(); }, 10); };
+    });
+  });
+  await pg.evaluate(TELSTER);
+  await pg.evaluate(() => { toggleSound(); });
+  await pg.waitForTimeout(250);
+  await tik(pg, '.tour-stop.next');
+  await pg.waitForFunction(() => typeof G !== 'undefined' && G && G.count && G.qs[G.idx] && !G.lock, null, { timeout: 5000 });
+  await pg.waitForTimeout(1200);
+  let s = await stand(pg);
+  check(s.knop === '🔇', 'geluid staat uit: een 🔇 onder de telvraag, geen 🔊 die niets doet', JSON.stringify(s));
+  await tik(pg, '#btn-replay');
+  await pg.waitForSelector('#confirm-modal.open');
+  await tik(pg, '#confirm-ok');
+  await pg.waitForFunction(() => window.__zinnen.length > 0, null, { timeout: 4000 }).catch(() => {});
+  s = await stand(pg);
+  const na = await pg.evaluate(() => ({ aan: db.sound, zinnen: window.__zinnen }));
+  check(na.aan && na.zinnen.length > 0 && s.knop === '🔊', 'geluid staat uit: vandaar zet je het aan, en de vraag klinkt', JSON.stringify([s, na]));
+  geenFout('geluid staat uit', fouten);
+  await ctx.close();
+};
+
 RIJEN['klank blijft liggen'] = async browser => {
   // de context staat na elke tik nog stil: resume lukt "wel", maar er gebeurt niets
   const { ctx, pg, fouten } = await pagina(browser, () => {

@@ -473,6 +473,9 @@
     display: flex; align-items: center; justify-content: center;
     background: var(--purple-input-bottom); color: var(--c-white); font-size: var(--tx-label); font-weight: 700;
     box-shadow: 0 0 0 2px var(--c-white); animation: cpop .3s ease; }
+  /* "deze": een tik op een antwoord dat nog wacht (zie wijsTikTel) */
+  .tap-obj.kijk-hier .cg-obj { animation: ja var(--t-ja) var(--ease-plop); }
+  .tap-obj .wijs-hand { right: -12px; bottom: -20px; font-size: 38px; }
   /* de antwoordknoppen wachten tot alles geteld is */
   .count-tiles.wacht { opacity: .4; pointer-events: none; transition: opacity var(--t-snel); }
   .cq-listen { font-size: 56px; animation: earwiggle 1.4s ease-in-out infinite; }
@@ -718,7 +721,7 @@
   }
   @keyframes wijsIn { from { opacity: 0; transform: translateY(10px) scale(.7); } }
   @media (prefers-reduced-motion: reduce) {
-    .choice-btn.good, .count-tile.good, :is(.choice-btn, .count-tile).good.kijk-hier, .wijs-hand { animation: none; }
+    .choice-btn.good, .count-tile.good, :is(.choice-btn, .count-tile).good.kijk-hier, .tap-obj.kijk-hier .cg-obj, .wijs-hand { animation: none; }
     .choice-btn.good::before, .count-tile.good::before { display: none; }
   }
 
