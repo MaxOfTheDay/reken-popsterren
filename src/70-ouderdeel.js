@@ -1001,7 +1001,7 @@ function lastigHtml(p, k) {
     .map(([tmpl, e]) => somTekst(tmpl, e.ans, true));
   if (!sommen.length) return '';
   const zicht = sommen.length > 3 ? 2 : sommen.length;
-  return `<div class="vg-lastig"><span>Lastig</span>${sommen.map((t, i) => `<span class="practice-chip${i >= zicht ? ' verborgen' : ''}">${t}</span>`).join('')}${
+  return `<div class="vg-lastig"><span>Lastig</span>${sommen.map((t, i) => `<span class="practice-chip${i >= zicht ? ' verborgen' : ''}">${esc(t)}</span>`).join('')}${
     sommen.length > zicht ? `<button class="practice-chip lastig-meer" type="button" aria-label="Alle lastige sommen">+${sommen.length - zicht}</button>` : ''}</div>`;
 }
 /* Zelf kiezen, om te lezen: geen pad om op te staan, dus ook geen "hier" en
@@ -2537,7 +2537,7 @@ function backupToepassen(data) {
   const next = data;
   if (typeof next.sound !== 'boolean') next.sound = true;
   if (typeof next.haptics !== 'boolean') next.haptics = true;
-  try { Object.values(next.profiles).forEach(migrate); }
+  try { saveHerstel(next); }
   catch (e) { return false; }
   const oud = db;
   db = next;             // normalizeProfiles leest de globale db
@@ -2587,7 +2587,7 @@ function vervangVraag({ titel, data, wanneer, melding }) {
   let kopie;
   try {
     kopie = JSON.parse(JSON.stringify(data));
-    Object.values(kopie.profiles).forEach(migrate);
+    saveHerstel(kopie);
   } catch (e) {
     showNotice('Oeps!', 'Dit back-upbestand is beschadigd; er is niets veranderd.');
     return;
@@ -3037,7 +3037,7 @@ function ozGevonden(data, vanStart) {
   let kopie;
   try {
     kopie = JSON.parse(JSON.stringify(data));
-    Object.values(kopie.profiles).forEach(migrate);   // de kaartjes tekenen een gemigreerde kopie
+    saveHerstel(kopie);   // de kaartjes tekenen een gemigreerde kopie
   } catch (e) {
     $('oz-onder').innerHTML = '<div class="oz-fout">Deze sterren konden niet gelezen worden</div>';
     return;

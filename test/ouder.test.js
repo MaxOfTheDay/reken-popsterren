@@ -684,6 +684,24 @@ function check(ok, label, detail) {
     await page.waitForSelector('#toast .toast-terug');
     const na2 = await page.evaluate(() => JSON.stringify(db.profiles));
     check(na1 === na2, 'tweemaal dezelfde back-up terugzetten geeft tweemaal hetzelfde', 'verschil');
+    // een bestand waar iemand code in stopte: het gaat erin, maar er draait niets
+    // en haar sterren staan er (elk veld apart: kern.test.js zaak PO)
+    const kwaad = JSON.parse(bestand), prik = '<img src=x onerror="window.geraakt=1">';
+    kwaad.profiles.p1.name = prik;
+    kwaad.profiles.p1.weak = { ['1 + 1 ' + prik + ' = @']: { ans: 2, op: '+', w: 6 }, '2 + 2 = @': { ans: prik, op: '+', w: 5 }, '3 + 4 = @': { ans: 7, op: '+', w: 4 } };
+    kwaad.profiles.p1.trophies = prik;
+    kwaad.profiles['p9" onclick="geraakt=1'] = kwaad.profiles.p2;
+    delete kwaad.profiles.p2;
+    await kies(JSON.stringify(kwaad));
+    await page.click('#confirm-yes');
+    await page.waitForSelector('#toast .toast-terug');
+    for (const k of ['p1', 'p2']) {
+      await page.evaluate(k => { openSettings(); openSter(k); openCijfers(); closeConfirmModal(); openWieBlad(); closeConfirmModal(); }, k);
+      await page.waitForTimeout(200);
+    }
+    r = await page.evaluate(() => { openSter('p1'); return { geraakt: window.geraakt, img: document.querySelectorAll('img[src="x"]').length, sleutels: Object.keys(db.profiles).join(),
+      sterren: Object.keys(db.profiles.p1.stars).length, lastig: [...document.querySelectorAll('.vg-lastig .practice-chip')].map(x => x.textContent).join() }; });
+    check(!r.geraakt && !r.img && r.sleutels === 'p1,p2' && r.sterren === 2 && r.lastig === '3 + 4', 'een bestand met code erin: er draait niets, en haar sterren staan er', JSON.stringify(r));
     await ctx.close();
   }
 

@@ -341,13 +341,13 @@ zaak('J', () => {
   check(app.frontierWorld(q) === 0 && q.diamonds === 70, 'J · met voortgang en diamanten intact',
     [app.frontierWorld(q), q.diamonds].join('/'));
 
-  /* En een profiel waar méér uit weg is dan migrate aankan (hier: geen equipped).
-     Zo'n bestand heeft de app nooit geschreven. Wat hier vastligt is niet dat het
-     werkt, maar dat het bestand blijft bestaan: het gaat naar .broken en niet de
-     prullenbak. Zie de kop van saves.js en het verslag in docs/TESTEN.md. */
+  /* En een profiel waar meer uit weg is dan de app ooit zo schreef (hier: geen
+     equipped, geen owned). Ze houdt haar sterren en krijgt de startspullen; het
+     bestand zoals het was blijft ernaast staan. Zie vormHerstel in 25-kern. */
   const stuk = laadApp({ opslag: F.zonderKernvelden() });
-  check(Object.keys(stuk.db.profiles).length === 0, 'J · een profiel zonder kernvelden geeft een verse start',
-    JSON.stringify(Object.keys(stuk.db.profiles)));
+  const tess = stuk.db.profiles.p1;
+  check(!!tess && Object.keys(tess.stars).length === 2 && tess.level === 3 && !!tess.equipped.dress && tess.owned.length > 0,
+    'J · een profiel zonder kernvelden houdt haar sterren en krijgt startspullen', JSON.stringify(tess));
   check(stuk.opslag()[F.LS_KEY + '.broken'] === F.zonderKernvelden()[F.LS_KEY],
     'J · maar het bestand zelf blijft ongeschonden bewaard', JSON.stringify(stuk.opslag()));
 });

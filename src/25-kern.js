@@ -942,7 +942,178 @@ function voortgangHerstel(p) {
   const l = Number(p.level);
   p.level = Number.isFinite(l) ? Math.max(1, Math.floor(l)) : 1;
 }
+/* DE POORT VOOR EEN SAVE VAN BUITEN. Een back-upbestand of een overgezette save
+   kan door iemand bewerkt of half beschadigd zijn. Twee dingen gingen daar mis:
+   een som met een stuk HTML als naam draaide code op de pagina van de ouder, en
+   een lijst die geen lijst was liet een scherm of de hele app vastlopen. Dus
+   gaat elk profiel hier een keer doorheen, vóór migrate er iets van leest:
+
+     1. schoonVeld -- overal, ook in velden die deze versie niet kent: geen tekst
+        die HTML kan worden en geen naam die elk object al heeft ("constructor").
+        Alleen de naam van een ster mag alles zijn; die gaat overal door esc().
+     2. SAVE_VORM  -- per bekend veld welk soort waarde er hoort te staan.
+
+   Wat niet past gaat WEG, en migrate vult het aan zoals bij een oude save. Er is
+   dus maar één plek die weet wat het begin is. Een onbekend veld blijft staan:
+   een oudere versie uit de voorraad van de servicewerker kan een save van een
+   nieuwere openen, en dan hoort er niets te verdwijnen.
+   Geeft true als er iets weg moest. Een save die het spel zelf schreef komt er
+   onveranderd doorheen (kern.test.js zaak PO).
+   ZET JE ER EEN VELD BIJ in de opslag, zet het dan ook in SAVE_VORM. */
+const TEKST_MAX = 400;   // de langste echte is p.stap.id bij Zelf kiezen
+function tekstOk(t) { return typeof t === 'string' && t.length <= TEKST_MAX && !/[<>&"'`]/.test(t) && !(t in {}); }
+function isKaart(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function schoonVeld(o, naamMag) {
+  let weg = false;
+  for (const k of Object.keys(o)) {
+    if (naamMag && k === 'name') continue;
+    const v = o[k];
+    if ((!Array.isArray(o) && !tekstOk(k)) || (typeof v === 'string' && !tekstOk(v))) {
+      if (Array.isArray(o)) o[k] = null; else delete o[k];   // een gat in een lijst haalt lijstVan eruit
+      weg = true;
+    } else if (v && typeof v === 'object' && schoonVeld(v)) weg = true;
+  }
+  return weg;
+}
+/* De soorten. Elke soort krijgt de waarde en geeft wat er mag blijven, of
+   undefined voor "weg". Een getal dat als tekst staat wordt weer een getal, en
+   heelVan rondt af: fase 2,5 bestaat niet. */
+function getalVan(lo, hi) {
+  return v => {
+    const n = typeof v === 'string' && v.trim() ? Number(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : undefined;
+  };
+}
+const heelVan = (lo, hi) => { const g = getalVan(lo, hi); return v => { const n = g(v); return n === undefined ? n : Math.round(n); }; };
+const VEEL = 1e9;
+const isTeller = heelVan(0, VEEL), isDeel = getalVan(0, 1);
+const isTekst = v => typeof v === 'string' ? v : undefined;
+const isTekstOfNiets = v => v === null ? null : isTekst(v);
+const isJaNee = v => typeof v === 'boolean' ? v : undefined;
+const eenVan = (...mag) => v => mag.includes(v) ? v : undefined;
+const lijstVan = soort => v => {
+  if (!Array.isArray(v)) return undefined;
+  const heel = v.map(soort).filter(x => x !== undefined);
+  return heel.length === v.length && heel.every((x, i) => x === v[i]) ? v : heel;
+};
+// een kaartje met vaste velden. eis: zonder die velden is het kaartje niets waard
+const kaartVan = (velden, eis) => v => {
+  if (!isKaart(v)) return undefined;
+  vormZet(v, velden);
+  return (eis || []).every(k => v[k] !== undefined) ? v : undefined;
+};
+// een kaartje met vrije sleutels (sommen, bewerkingen, thema's), elk met dezelfde soort
+const perSleutel = soort => v => {
+  if (!isKaart(v)) return undefined;
+  vormZet(v, Object.fromEntries(Object.keys(v).map(k => [k, soort])));
+  return v;
+};
+// zoals de soort zelf, maar een ontbrekend of kapot veld binnenin krijgt zijn begin
+const metBegin = (soort, begin) => v => { const o = soort(v); return o && Object.assign(o, { ...begin, ...o }); };
+/* Past elk veld dat er staat aan zijn soort aan. Geeft true als er iets anders
+   werd. null telt als "staat er niet" voor wie geen null kent: migrate vult ook dan. */
+function vormZet(o, velden) {
+  let anders = false;
+  for (const [k, soort] of Object.entries(velden)) {
+    if (!Object.prototype.hasOwnProperty.call(o, k) || o[k] === undefined) continue;
+    const voor = JSON.stringify(o[k]), na = soort(o[k]);
+    if (na === undefined) delete o[k]; else o[k] = na;
+    if (na === undefined || JSON.stringify(na) !== voor) anders = true;
+  }
+  return anders;
+}
+const isRijStand = kaartVan({ rij: isTekstOfNiets, shows: isTeller, goed: isTeller, vragen: isTeller, reeks: lijstVan(heelVan(0, 1)), klaar: lijstVan(isTekst) });
+let saveVorm = null;   // pas bij gebruik: LADDERS staat in een later bestand
+function SAVE_VORM() {
+  if (saveVorm) return saveVorm;
+  const som = extra => kaartVan({ ans: getalVan(-VEEL, VEEL), op: isTekst, ...extra }, ['ans', ...Object.keys(extra)]);
+  const L = Object.values(LADDERS);
+  const teksten = lijstVan(isTekst);
+  saveVorm = {
+    ster: {
+      base: isTekst, order: heelVan(-VEEL, VEEL), freebies: isTeller, startHair: isTekst, startDress: isTekst,
+      owned: teksten, trophies: teksten, readyTrophies: teksten, worldsSeen: teksten, wens: isTekst, wensUit: isJaNee,
+      equipped: perSleutel(isTekstOfNiets),
+      goldHits: isTeller, encores: isTeller, beter: isTeller, grensDrie: isTeller, perf: isDeel,
+      recent: lijstVan(heelVan(0, 3)),
+      weak: perSleutel(som({ w: heelVan(0, 6) })),
+      learned: perSleutel(som({ iv: isTeller, due: isTeller })),
+      opTrack: perSleutel(metBegin(kaartVan({ n: isTeller, acc: isDeel, fast: isDeel, paused: isJaNee,
+        unlockStap: v => v === null ? null : isTeller(v), unlockRound: v => v === null ? null : isTeller(v) }), { n: 0, acc: 0.5 })),
+      missRamp: metBegin(kaartVan({ rung: heelVan(1, 2), hot: isTeller }), { rung: 1, hot: 0 }),
+      chainTrack: metBegin(kaartVan({ seen: isTeller, acc: isDeel, paused: isJaNee, rung: heelVan(1, 2), hot: isTeller, rust: isTeller }),
+        { seen: 0, acc: 0.5, rung: 1, hot: 0 }),
+      countTrack: metBegin(kaartVan({ stage: heelVan(1, 99), rung: isTeller, streak: isTeller, seen: isTeller, acc: isDeel, plafond: isTeller }),
+        { stage: 1, seen: 0, acc: 0.5 }),
+      stats: metBegin(kaartVan({ correct: isTeller, wrong: isTeller,
+        thema: perSleutel(v => { const l = lijstVan(isTeller)(v); return l && l.length === 2 ? l : undefined; }) }), { correct: 0, wrong: 0 }),
+      leer: metBegin(kaartVan({ brug: isTeller, zoek: isTeller, drie: isTeller, cijfers: isTeller, telsom: isTeller }), { brug: 0, zoek: 0, drie: 0 }),
+      gezien: perSleutel(isTeller),
+      stap: kaartVan({ id: isTekst, n: isTeller, meer: isTeller }, ['id', 'n']),
+      pad: v => v === null ? null : isRijStand(v),
+      ...Object.fromEntries(L.map(l => [l.stand, isRijStand])),
+    },
+    // ops, max, tables, mode, perLevel en themas: zie instellingenHerstel, dat weet ook wat er dan komt
+    settings: {
+      ops: teksten, themas: teksten, tables: lijstVan(heelVan(1, 10)), perLevel: heelVan(1, 50),
+      missNum: isJaNee, chain3: isJaNee, numerals: isJaNee, memory: isJaNee,
+      track: eenVan('math', 'count'), repr: eenVan('objects', 'dots'), modus: isTekst,
+      stage: heelVan(1, 99), stageMax: heelVan(1, 99), fasesBekend: heelVan(1, 99), qmax: heelVan(3, 20), startStap: isTeller,
+      wennen: heelVan(0, 99), grensTipBasis: isTeller,
+      padVanaf: isTekstOfNiets, padTot: isTekstOfNiets,
+      kies: teksten, kiesFasen: lijstVan(heelVan(1, 99)), opsRust: perSleutel(teksten),
+      ...Object.fromEntries(L.map(l => [l.lijn, kaartVan({ vanaf: isTekstOfNiets, tot: isTekstOfNiets })])),
+      ...Object.fromEntries(L.filter(l => l.kies).map(l => [l.kies, teksten])),
+    },
+  };
+  return saveVorm;
+}
+function vormHerstel(p) {
+  const V = SAVE_VORM();
+  let anders = schoonVeld(p, true);
+  if (vormZet(p, V.ster)) anders = true;
+  if (p.settings != null && !isKaart(p.settings)) { delete p.settings; anders = true; }
+  if (p.settings && vormZet(p.settings, V.settings)) anders = true;
+  if (typeof p.name !== 'string') { p.name = 'Ster'; anders = true; }
+  // zonder deze twee tekent geen enkel scherm haar: dan de startspullen, plus wat ze aan heeft
+  if (!p.equipped) { p.equipped = defaultProfile(p.name, 'dress_roze').equipped; anders = true; }
+  if (!p.owned) {
+    p.owned = [...new Set(defaultProfile(p.name, 'dress_roze').owned.concat(Object.values(p.equipped).filter(Boolean)))];
+    anders = true;
+  }
+  return anders;
+}
+/* Alle sterren van een save (de opslag, een bestand, een overgezette save) door
+   de poort. De sleutels ook: die komen in de pagina te staan, en het spel maakt
+   alleen p1, p2, ... Een ster onder een andere sleutel verhuist naar een vrije.
+   opzij(k, e) krijgt een ster waar toch niets van te maken is; zonder opzij
+   gooit hij. Geeft true als er iets hersteld is. */
+function saveHerstel(save, opzij) {
+  const ps = save.profiles;
+  let anders = false;
+  if (save.backupAt != null && typeof save.backupAt !== 'string') { delete save.backupAt; anders = true; }
+  for (const k of Object.keys(ps)) {
+    let hier = k;
+    try {
+      if (!isKaart(ps[k])) throw new Error('geen ster');
+      if (!/^p\d{1,6}$/.test(k)) {
+        const p = ps[k];
+        delete ps[k];
+        hier = vrijeSleutel(ps);
+        ps[hier] = p;
+        anders = true;
+      }
+      if (migrate(ps[hier])) anders = true;
+    } catch (e) {
+      if (!opzij) throw e;
+      opzij(hier, e);
+      delete ps[hier];
+    }
+  }
+  return anders;
+}
 function migrate(p) {
+  const hersteld = vormHerstel(p);
   voortgangHerstel(p);
   if (!p.trophies) p.trophies = [];
   // Bestaande spelers: alles wat al behaald is blijft 'behaald' (staat in trophies).
@@ -1141,7 +1312,7 @@ function migrate(p) {
   if (p.freebies == null) p.freebies = 5 + (p.owned && p.owned.includes('dress_geel') ? 1 : 0);
   // basisfiguur: elke ster van vóór de jongens-basis is een meisje en blijft er
   // precies zo uitzien -- de meisjes-basis tekent exact dezelfde vormen als toen
-  if (!BASES[p.base]) p.base = DEFAULT_BASE;
+  if (!Object.keys(BASES).includes(p.base)) p.base = DEFAULT_BASE;
   if (!('instrument' in p.equipped)) p.equipped.instrument = null;
   // schoenen-categorie: bestaande profielen krijgen de gratis roze schoenen aan
   if (!('shoes' in p.equipped)) {
@@ -1167,6 +1338,7 @@ function migrate(p) {
      houdt die gewoon: behaalde trofeeen worden nooit ingetrokken. */
   if (p.owned) p.owned = p.owned.filter(id => id !== 'acc_tovenaarshoed');
   if (p.equipped && p.equipped.acc === 'acc_tovenaarshoed') p.equipped.acc = null;
+  return hersteld;   // moest de poort iets herstellen? (zie saveHerstel)
 }
 /* ---- Lopende inschattingen ----------------------------------------------
    Vier tellers volgen hoe het gaat (p.perf, de nauwkeurigheid per bewerking, van
@@ -1203,7 +1375,8 @@ function assignProfileOrder() {
 // Eerstvolgende vrije sleutel. Gaten na een verwijdering worden hergebruikt: geen
 // enkele sleutel overleeft een herlaadbeurt buiten db.profiles (cur en setKey staan
 // alleen in het geheugen) en een import vervangt de hele verzameling.
-function nextProfileKey() { for (let i = 1; ; i++) if (!db.profiles['p' + i]) return 'p' + i; }
+function vrijeSleutel(ps) { for (let i = 1; ; i++) if (!ps['p' + i]) return 'p' + i; }
+function nextProfileKey() { return vrijeSleutel(db.profiles); }
 // Nieuwe sterren sluiten achteraan aan. Math.max(-1) geeft -1 bij nul sterren, dus
 // de eerste krijgt order 0; legacy-profielen in de 90-bak blijven ervóór staan.
 // Een ster zonder plek (een save van vóór de volgorde) hoort in de 90-bak.
@@ -1251,10 +1424,7 @@ function load() {
          schreef over het hele bestand heen. Nu gaat alleen die ene ster opzij; de
          rest speelt gewoon door. */
       const opzij = [];
-      for (const k of Object.keys(db.profiles)) {
-        try { migrate(db.profiles[k]); }
-        catch (e) { opzij.push(k); delete db.profiles[k]; }
-      }
+      const hersteld = saveHerstel(db, k => opzij.push(k));
       normalizeProfiles();   // eenmalige legacy-ophaalslag + volgorde
       if (opzij.length) {
         /* Het hele bestand zoals het was naar .broken, net als hieronder, en nu
@@ -1263,6 +1433,8 @@ function load() {
         try { localStorage.setItem(LS_KEY + '.broken', raw); } catch (e2) { /* vol of dicht */ }
         return;
       }
+      // iets hersteld: wat er stond blijft ernaast bewaard, om naar te kunnen kijken
+      if (hersteld) { try { localStorage.setItem(LS_KEY + '.broken', raw); } catch (e2) { /* vol of dicht */ } }
       save();
       return;
     }

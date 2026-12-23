@@ -23,8 +23,9 @@ de app. Het blad "Als app" doet dat op een iPhone met sterren zelf, als stap 1
 ("Neem je sterren mee").
 
 Het is een kopie: A houdt zijn sterren. De save is dezelfde als het
-back-upbestand (`JSON.stringify(db)`), met dezelfde keuring (`backupVormOk`) en
-dezelfde vervanging (`backupToepassen`).
+back-upbestand (`JSON.stringify(db)`), met dezelfde keuring (`backupVormOk`),
+dezelfde poort voor elk veld (`saveHerstel` in `src/25-kern.js`) en dezelfde
+vervanging (`backupToepassen`).
 
 ## De Worker
 
