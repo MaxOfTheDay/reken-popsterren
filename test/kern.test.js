@@ -48,6 +48,7 @@
  *   TW toasts                           -> elke toast gaat vanzelf weg, behalve wie op een tik of het volgende antwoord wacht
  *   VS kapotte instellingen             -> een bewerkte back-up laat de app niet bevriezen, de voortgang blijft
  *   VV kapotte voortgang                -> diamanten, sterren en level weer getallen binnen de regels
+ *   VN een nieuw veld                   -> elk veld van een verse ster krijgt een oude save ook, of staat hier met reden
  *
  * Draaien:
  *   npm run test:kern      (of: npm test voor alle suites)
@@ -2879,6 +2880,34 @@ zaak('VV', () => {
   // een gezonde voortgang blijft precies staan
   p = geval(() => {});
   check(p.diamonds === 77 && p.level === 3 && JSON.stringify(p.stars) === JSON.stringify({ 1: 3, 2: 2 }), 'VV · een gezonde voortgang blijft precies staan');
+});
+
+/* ================= VN · Een nieuw veld in de opslag =================
+   Een veld dat alleen in defaultProfile staat, ontbreekt bij elk kind dat al
+   speelde -- en dat merk je niet op een verse ster. Dus: haal elk veld een keer
+   weg, laat migrate erover gaan, en het hoort er weer te staan. Mag het
+   ontbreken, zet het dan in MAG_ONTBREKEN met wie dat opvangt. */
+zaak('VN', () => {
+  const app = laadApp();
+  const MAG_ONTBREKEN = {
+    startHair: 'zie defaultProfile: bestaande sterren houden de || -ketens',
+    startDress: 'idem',
+    recent: 'onthoudUitkomst maakt hem',
+  };
+  const vers = () => app.defaultProfile('Vn', 'dress_roze');
+  const lijnen = Object.values(app.run('LADDERS')).map(L => 'settings.' + L.lijn);   // zonder lijn: het hele pad (zie padRijen)
+  const velden = Object.keys(vers()).concat(Object.keys(vers().settings).map(k => 'settings.' + k));
+  const mist = [];
+  for (const veld of velden) {
+    if (veld === 'name' || veld === 'owned' || veld === 'equipped') continue;   // zonder deze is het geen save (backupVormOk)
+    const p = vers(), bij = veld.startsWith('settings.') ? p.settings : p, k = veld.replace('settings.', '');
+    delete bij[k];
+    let fout = '';
+    try { app.migrate(p); } catch (e) { fout = e.message; }
+    const na = veld.startsWith('settings.') ? p.settings : p;
+    if ((fout || !(k in na)) && !MAG_ONTBREKEN[veld] && !lijnen.includes(veld)) mist.push(veld + (fout ? ' (' + fout + ')' : ''));
+  }
+  check(!mist.length, 'VN · elk veld van een verse ster krijgt een oude save ook', mist.join(', '));
 });
 
 /* ================= PT · Goed per thema, en haar cijfers =================

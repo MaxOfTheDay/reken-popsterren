@@ -2291,16 +2291,21 @@ function bindWie(p) {
       nee: openWieBlad,                       // nee: terug in haar blad, niet ernaast
       doe: () => {
         // Wissen raakt de voortgang, niet wie ze is en niet hoe ze oefent: haar
-        // startoutfit, plek in de rij én álle instellingen gaan mee. Dat gold
-        // eerder alleen voor de telmodus -- in de rekenmodus vielen bewerkingen,
-        // bereik, tafels, antwoordmethode en de extra uitdagingen stilletjes terug
-        // op de standaardwaarden, terwijl de waarschuwing dat niet zei.
+        // startoutfit, plek in de rij én álle instellingen gaan mee.
         const dress = p.startDress || p.equipped.dress || 'dress_roze';
         // settings kent geen haar en geen basisfiguur, dus zonder dit werd een
         // bruinharige ster blond en een jongen een meisje
         const opts = { ...p.settings, hair: p.startHair || 'hair_blond', base: p.base };
         const key = setKey;
-        db.profiles[key] = defaultProfile(p.name, dress, opts);
+        const nieuw = db.profiles[key] = defaultProfile(p.name, dress, opts);
+        /* De instellingen in hun geheel, en niet alleen wat defaultProfile kent:
+           die lijst liep achter bij elk nieuw veld ("Zelf kiezen" en de lijn "tot"
+           vielen stil terug). Een kopie, want ↶ Terug zet het oude profiel terug.
+           Twee velden zijn voortgang en geen keuze: hoe ver ze gewend is aan een
+           grotere grens, en bij hoeveel shows de vorige tip kwam. */
+        Object.assign(nieuw.settings, JSON.parse(JSON.stringify(p.settings)));
+        delete nieuw.settings.wennen;
+        delete nieuw.settings.grensTipBasis;
         db.profiles[key].order = p.order;   // plek in de rij behouden na een reset
         save(); renderSettings();
         // p zelf is niet aangeraakt: er staat een nieuw profiel op haar plek
