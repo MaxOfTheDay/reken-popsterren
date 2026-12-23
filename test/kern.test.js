@@ -48,6 +48,7 @@
  *   TW toasts                           -> elke toast gaat vanzelf weg, behalve wie op een tik of het volgende antwoord wacht
  *   VS kapotte instellingen             -> een bewerkte back-up laat de app niet bevriezen, de voortgang blijft
  *   VV kapotte voortgang                -> diamanten, sterren en level weer getallen binnen de regels
+ *   DP de pauze van drie getallen       -> loopt na drie shows af, ook voor wie al vastzat
  *   VN een nieuw veld                   -> elk veld van een verse ster krijgt een oude save ook, of staat hier met reden
  *
  * Draaien:
@@ -2753,6 +2754,33 @@ zaak('RV', () => {
   zp.pad = { klaar: ['tot10', 'tot20', 'brug20'] };
   const plan = z.app.planSpecials(zp, z.app.vraagInst(zp), 8, null, -1, [], 'zoek');
   check(Object.values(plan).filter(x => x.type === 'miss').length === 3, 'RV · op de rij Zoek het getal: drie vragen zoek het getal per show', JSON.stringify(plan));
+});
+
+/* DP · De pauze van drie getallen loopt af. Tijdens de pauze komt er geen drie
+   getallen, dus er is geen antwoord dat hem kan opheffen: hij moet zelf aflopen. */
+zaak('DP', () => {
+  const { app, p } = verseSter('Drie');
+  const antwoord = app.run('updateChainAcc'), na = app.run('applyRampUpdates');
+  p.pad = { klaar: ['tot10', 'tot20', 'brug20', 'zoek'] };
+  const drie = () => Object.values(app.planSpecials(p, app.vraagInst(p), 8, null, -1, [], 'drie')).filter(x => x.type === 'chain').length;
+  check(drie() > 0, 'DP · op haar rij komen er drie getallen', String(drie()));
+  for (const goed of [true, true, true, true, false]) antwoord(p, goed, goed);
+  check(p.chainTrack.paused && drie() === 0, 'DP · de vijfde mis: op pauze', JSON.stringify(p.chainTrack));
+  na(p, { chainShown: 1, chainDirty: true });               // de show waarin het misging telt niet mee
+  na(p, { count: true });                                   // en een telshow ook niet
+  na(p, {}); na(p, {});
+  check(drie() === 0, 'DP · twee shows later nog rust', JSON.stringify(p.chainTrack));
+  na(p, {});
+  check(!p.chainTrack.paused && drie() > 0, 'DP · na drie shows krijgt ze weer een kans', JSON.stringify(p.chainTrack));
+  antwoord(p, false, false);
+  check(!p.chainTrack.paused, 'DP · één misser zet hem niet meteen weer op pauze', JSON.stringify(p.chainTrack));
+  for (let i = 0; i < 4; i++) antwoord(p, false, false);
+  check(p.chainTrack.paused, 'DP · lukt het echt niet, dan wel', JSON.stringify(p.chainTrack));
+  // een kind dat al vastzat, uit een oude save zonder teller
+  p.chainTrack = { seen: 5, acc: 0.68, paused: true, rung: 1, hot: 0 };
+  app.migrate(p);
+  for (let i = 0; i < 3; i++) na(p, {});
+  check(drie() > 0, 'DP · en wie al vastzat komt vanzelf los', JSON.stringify(p.chainTrack));
 });
 
 /* ZW · Bij Zelf kiezen komt een gemiste som alleen terug als hij past bij een
