@@ -1192,6 +1192,7 @@ function antwoordGoed(q, p, btnEl) {
     + (encore || q.gold || streakBonus ? ' ' + pick(['Super!', 'Knap gedaan!', 'Wauw!']) : '');
   const trofees = checkTrophies(p);
   if (trofees.length) { save(); updateTroDot(); }   // stipje aan; het feestje volgt bij 'Open trofee'
+  laatsteAntwoord();   // na telStraks: de teller in de show telt de sterrenbonus nog niet mee
   const g = G;
   /* De volgende vraag komt na `rust` (of later, als de stem nog praat). De lof
      begint pas als het getal geland is (vlucht), dus met zijn gewone duur stond
@@ -1310,6 +1311,7 @@ function tweedeMisser(q, p, btnEl) {
   else if (q.kind === 'chain') updateChainAcc(p, false, false);
   else if (q.count) updateCountAcc(p, false, false);
   save();
+  laatsteAntwoord();
   if (btnEl) btnEl.classList.add('bad');
   /* Het vakje van deze vraag wordt nú een lege ring, en niet pas als de volgende
      vraag komt. Hier brak vroeger een hartje; zonder hartjes is de balk de enige
@@ -1574,7 +1576,7 @@ function groeiPil(naam, vb) {
    waar ze eerder op kwam zonder pil (wachtendeRijen). Die laatste komt zo
    gewoon een show later.
    rij: de rij waar ze deze show op kwam, of null; antwoord: 'mix' | 'typ' als
-   het spel net zelf de antwoordstap zette (zie endLevel), anders null. */
+   het spel net zelf de antwoordstap zette (zie rondShowAf), anders null. */
 const ANTWOORD_PIL = {
   mix: { naam: 'Af en toe typen', vb: '12 + 5 = <span class="typ-vak">17</span>' },
   typ: { naam: 'Zelf typen', vb: '12 + 5 = <span class="typ-vak">17</span>' },
@@ -1739,17 +1741,18 @@ function zelfdePodium() {
   const boven = zaal.offsetHeight && onderkant(zaal) <= onderkant(som) - som.offsetHeight;
   blok.style.minHeight = boven ? som.offsetHeight + 'px' : '';
 }
-function endLevel(success) {
-  stopSpot();
-  /* De som draait weg en de antwoorden zakken (zie #screen-game.eindigt): de
-     eerste helft van de draai die het eindscherm afmaakt. De balk gaat mee naar
-     de kop daar, zoals hij nu staat. */
-  $('screen-game').classList.add('eindigt');
-  $('end-progress').innerHTML = $('qprogress').innerHTML;
-  document.querySelector('#screen-end .result-card').classList.toggle('mislukt', !success);
-  zelfdePodium();
-  const p = P();
-  const lvl = G.lvl;
+/* DE SHOW IS AF BIJ HET LAATSTE ANTWOORD, niet bij het eindscherm. Alles wat er
+   aan dit kind verandert gebeurt hier, in één keer, en het is bewaard voordat er
+   iets beweegt. Tussen het laatste antwoord en het eindscherm zit een tel (langer
+   als de stem praat, en zolang de app niet in beeld is, zie nextStep): wie dan de
+   app dichtdoet, hield anders de 💎 en was haar sterren kwijt.
+   Eén keer per show: G.uitkomst onthoudt wat eruit kwam, en endLevel tekent
+   daarmee. Wie hier iets van het scherm in zet, breekt dat.
+   Geeft { r, groei, fanBonus }; r is die van applyShowResult, of null als het
+   "Bijna!" werd. */
+function rondShowAf(success) {
+  if (G.uitkomst) return G.uitkomst;
+  const p = P(), lvl = G.lvl;
   applyRampUpdates(p, G);   // frequentie-trap van de extra uitdagingen bijstellen
   const faseVoor = G.count ? countLiveStage(p) : 0;   // voor groeiMoment
   const stapVoor = stapSleutel(p);                     // de stap waar deze show bij hoort (zie onthoudUitkomst)
@@ -1759,7 +1762,7 @@ function endLevel(success) {
     advanceCountStage(p, success, success && showStars(G) === 3);   // telmodus: fase mee laten klimmen/zakken
     telPlafondTel(p, success ? showStars(G) : 0);
   }
-  onthoudUitkomst(p, success ? showStars(G) : 0, stapVoor);   // voor de stand op de themakaart (beide takken hieronder bewaren)
+  onthoudUitkomst(p, success ? showStars(G) : 0, stapVoor);   // voor de stand op de themakaart (beide takken onderaan bewaren)
   // Zelf kiezen: ging het eens vlot, dan blijft "Klaar voor meer" staan tot de ouder iets aanvinkt (zie klaarVoorMeer)
   if (vrij && p.stap && (uitdagingStand(p) || {}).stand === 'vlot') p.stap.meer = 1;
   if (!G.count && p.settings.wennen > 0) p.settings.wennen--;   // een show verder gewend aan de grens
@@ -1788,6 +1791,37 @@ function endLevel(success) {
   const plusMinRij = thema('rekenen') && padNa(p, success ? themaSterren(G, 'rekenen') : 0, rijAntwoorden(G, 'rekenen', padNu(p))) ? padNu(p) : null;
   const ladderRij = Object.keys(LADDERS).map(k => thema(k) && ladderNa(p, k, success ? themaSterren(G, k) : 0, rijAntwoorden(G, k, ladderNu(p, k))) ? ladderNu(p, k) : null);
   const nieuweRij = [plusMinRij, ...ladderRij].find(Boolean) || null;
+  // Wat er van de stille publieksteller overblijft telt altijd mee: +1 💎 per volle
+  // 25%, zodat inspanning ook loont als het applaus (100%) net niet gehaald is.
+  // Sinds fase 1 heeft die bonus geen eigen vakje meer op het eindscherm -- hij zit
+  // gewoon in de 💎 die je deze show verdiend hebt (zie verdiend in endLevel).
+  const fanBonus = Math.floor(G.fan / 25);
+  if (fanBonus > 0) p.diamonds += fanBonus;
+  let r = null, groei = null;
+  if (success) {
+    r = applyShowResult(p, lvl, worldFor(lvl), showStars(G));
+    groei = groeiMoment(p, G, faseVoor, nieuweRij, antwoordStap);
+  }
+  // groeiMoment zet p.gezien, en een mislukte show heeft nog niets bewaard
+  if (groei || !success) save();
+  return (G.uitkomst = { r, groei, fanBonus });
+}
+// Was dit de laatste vraag? Dan is de show af, nu meteen.
+function laatsteAntwoord() { if (G.idx === G.total - 1) rondShowAf(G.errors < MIS_GRENS); }
+function endLevel(success) {
+  stopSpot();
+  /* De som draait weg en de antwoorden zakken (zie #screen-game.eindigt): de
+     eerste helft van de draai die het eindscherm afmaakt. De balk gaat mee naar
+     de kop daar, zoals hij nu staat. */
+  $('screen-game').classList.add('eindigt');
+  $('end-progress').innerHTML = $('qprogress').innerHTML;
+  document.querySelector('#screen-end .result-card').classList.toggle('mislukt', !success);
+  zelfdePodium();
+  const p = P();
+  const lvl = G.lvl;
+  /* Alles wat er aan dit kind verandert is al gebeurd (zie rondShowAf): bij het
+     laatste antwoord, of anders nu. Vanaf hier wordt er niets meer bewaard. */
+  const { r, groei, fanBonus } = rondShowAf(success);
   /* Wat er pas ná het eindscherm gevierd wordt (zie de staart van deze
      functie): een wereld die net uit of perfect werd. Bij een mislukte show
      blijft het leeg. */
@@ -1799,12 +1833,6 @@ function endLevel(success) {
   const wl = worldFor(lvl);
   $('end-lvl-label').innerHTML = `${wl.world.icon} ${esc(korteNaam(wl.world))}`
     + `<span class="world-sub">Show ${wl.nr} / ${wl.levels}</span>`;
-  // Wat er van de stille publieksteller overblijft telt altijd mee: +1 💎 per volle
-  // 25%, zodat inspanning ook loont als het applaus (100%) net niet gehaald is.
-  // Sinds fase 1 heeft die bonus geen eigen vakje meer op het eindscherm -- hij zit
-  // gewoon in de 💎 die je deze show verdiend hebt (zie verdiend hieronder).
-  const fanBonus = Math.floor(G.fan / 25);
-  if (fanBonus > 0) p.diamonds += fanBonus;
   const verdiend = G.earned + fanBonus;
   let opbrengst = verdiend;   // alles van deze show, de sterrenbonus erbij (zie hieronder)
   let wens = null;            // de wens in het 💎-vakje (zie eindWens)
@@ -1814,10 +1842,6 @@ function endLevel(success) {
   applyVenue($('screen-end'), wl.world, lvl);
   naShowLvl = lvl;   // élke uitgang van dit scherm komt straks op déze halte uit
   if (success) {
-    /* Alles wat er aan dit kind verandert, in één keer -- zie applyShowResult.
-       Wat eruit komt is materiaal voor het scherm hieronder, en niets anders:
-       vanaf hier wordt er niets meer bewaard. */
-    const r = applyShowResult(p, lvl, wl, showStars(G));
     const { stars, beter, bonus } = r;
     /* Wat er tijdens déze show klaar kwam te liggen, en niet alleen aan het eind.
        Trofeeën als "25 sommen goed" of "Applaus!" worden al bij het antwoord
@@ -1866,7 +1890,6 @@ function endLevel(success) {
     mile.innerHTML = '';
     /* Gegroeid gaat vóór een trofee: de trofee blijft klaarliggen in de kast
        (met zijn stipje op het tabblad), dit moment is er maar één keer. */
-    const groei = groeiMoment(p, G, faseVoor, nieuweRij, antwoordStap);
     if (groei) {
       // een rij krijgt in de volgende show nog zijn "Nieuw"; een antwoordstap heeft geen vraag om te taggen
       if (groei.rij !== false) nieuwTeTonen[cur] = groei.id;
@@ -1915,9 +1938,7 @@ function endLevel(success) {
     sndWin();
     finaleDance('end-avatar', 4, true, finaleReeks(G && G.pasjes, 3, stars === 3));   // drie pasjes uit deze show en de buiging, ruim 3.6s
   } else {
-    // Mislukt: er komt geen ster bij en er schuift niets op. Alleen de 💎 van de
-    // publieksteller hierboven zijn al bijgeschreven, en die horen bewaard.
-    save();
+    // Mislukt: er komt geen ster bij en er schuift niets op.
     $('end-title').textContent = '🎭 Bijna!';
     zin = 'Bijna! Probeer nog eens.';
     $('end-stars').textContent = '💪';
