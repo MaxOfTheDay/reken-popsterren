@@ -28335,6 +28335,21 @@ function updateChainAcc(p, correct, firstTry) {
 
 
 
+
+
+
+
+const DRIE_RUST = 3;
+function driePauzeAf(p, g) {
+  const ct = p.chainTrack;
+  if (!ct.paused || g.count || g.chainShown > 0) return;
+  ct.rust = (ct.rust || 0) + 1;
+  if (ct.rust < DRIE_RUST) return;
+  Object.assign(ct, { paused: false, acc: (PAUZE_ONDER + PAUZE_UIT) / 2, seen: 0, rust: 0 });
+}
+
+
+
 function applyRampUpdates(p, g) {
   if (g.missShown > 0) {
     if (!g.missDirty) { p.missRamp.hot++; if (p.missRamp.hot >= 3) p.missRamp.rung = 2; }
@@ -28344,6 +28359,7 @@ function applyRampUpdates(p, g) {
     if (!g.chainDirty) { p.chainTrack.hot++; if (p.chainTrack.hot >= 3) p.chainTrack.rung = 2; }
     else { p.chainTrack.hot = 0; p.chainTrack.rung = 1; }
   }
+  driePauzeAf(p, g);
 }
 
 

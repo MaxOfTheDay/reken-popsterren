@@ -2997,6 +2997,21 @@ function updateChainAcc(p, correct, firstTry) {
   ct.acc = lopend(ct.acc, antwoordWaarde(correct, firstTry));
   if (ct.seen >= 5) pauzeBij(ct);
 }
+/* DE PAUZE VAN DRIE GETALLEN LOOPT AF. Bij een bewerking lost een pauze zichzelf
+   op: de gewone sommen gaan door, en die trekken de nauwkeurigheid weer omhoog.
+   Maar tijdens deze pauze komen er geen drie getallen, en dus ook geen antwoord
+   dat hem kan opheffen -- één misser op het verkeerde moment, en ze kwamen
+   nooit meer. Dus na DRIE_RUST shows zonder een nieuwe kans, tussen de twee
+   drempels van pauzeBij in, en met seen op nul zodat ze eerst weer een paar
+   vragen krijgt. Lukt het echt nog niet, dan gaat hij gewoon weer op pauze. */
+const DRIE_RUST = 3;
+function driePauzeAf(p, g) {
+  const ct = p.chainTrack;
+  if (!ct.paused || g.count || g.chainShown > 0) return;
+  ct.rust = (ct.rust || 0) + 1;
+  if (ct.rust < DRIE_RUST) return;
+  Object.assign(ct, { paused: false, acc: (PAUZE_ONDER + PAUZE_UIT) / 2, seen: 0, rust: 0 });
+}
 // Na een optreden: frequentie-trap bijstellen. Schone ronde (geen misser op de
 // speciale vragen) → teller op; na 3 schone rondes trap 2. Een misser → terug
 // naar trap 1. Trap 2 (2 per ronde) geldt alleen bij ≥8 vragen per optreden.
@@ -3009,6 +3024,7 @@ function applyRampUpdates(p, g) {
     if (!g.chainDirty) { p.chainTrack.hot++; if (p.chainTrack.hot >= 3) p.chainTrack.rung = 2; }
     else { p.chainTrack.hot = 0; p.chainTrack.rung = 1; }
   }
+  driePauzeAf(p, g);
 }
 // Kiest `count` plekken in [1, total-1] die niet in `avoid` staan en niet
 // aan elkaar grenzen (nooit de eerste vraag, nooit twee speciale op een rij).
