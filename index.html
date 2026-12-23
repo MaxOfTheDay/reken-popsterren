@@ -11411,7 +11411,7 @@
     color: var(--c-white); margin: -6px -8px 12px; width: calc(100% + 16px);
     border-bottom: 1px solid var(--paneel-rand); border-radius: var(--r-md) var(--r-md) 0 0;
   }
-  #settings-body .stem-rij .gi-sub { color: rgba(255,255,255,.72); font-weight: 500; }
+  #settings-body .stem-rij :is(.gi-sub, .gi-pijl) { color: rgba(255,255,255,.72); font-weight: 500; }
   #settings-body div.stem-rij { cursor: default; padding-top: 6px; padding-bottom: 8px; }
   #settings-body div.stem-rij:active { background: none; }
   #settings-body button.stem-rij:active { background: var(--vlak-hover); }
@@ -26664,6 +26664,21 @@ function moeilijkheid(perf, s) {
 
 
 
+
+const TOT10_ONDER = 6, TOT10_PERF = 0.2;
+function plafondNu(s, perf) {
+  if (s.max <= 10 && !s.zonderZak) {
+    const zak = Math.max(0, Math.min(1, (0.5 - (perf == null ? 0.5 : perf)) / (0.5 - TOT10_PERF)));
+    return Math.round(10 - zak * (10 - TOT10_ONDER));
+  }
+  return Math.max(10, Math.round(s.max * moeilijkheid(perf, s)));
+}
+
+
+
+
+
+
 const WEN_SHOWS = 8, WEN_VAN = 0.6;
 function wenPlafond(s) {
   const n = (s && s.wennen) || 0;
@@ -26717,7 +26732,7 @@ function overTiental(a, b, c, op) {
 function genTriple(s, lvl, perf, op) {
 
   const t = moeilijkheid(perf, s);
-  let effMax = Math.max(10, Math.round(s.max * t));
+  let effMax = plafondNu(s, perf);
   const tables = s.tables.length ? s.tables : [2, 5, 10];
   let a, b, c, sym;
   if ((op === '+' || op === '-') && s.max > 100) {
@@ -26727,7 +26742,7 @@ function genTriple(s, lvl, perf, op) {
 
 
     const stap = s.honderdtallen && Math.random() < (s.honderdtallen === 'altijd' ? 1 : HONDERDTALLEN_VAAK) ? 100 : 10;
-    const k = genTriple({ ...s, max: s.max / stap, tientallen: false, honderdtallen: false }, lvl, perf, op);
+    const k = genTriple({ ...s, max: s.max / stap, tientallen: false, honderdtallen: false, zonderZak: true }, lvl, perf, op);
     return { ...k, a: k.a * stap, b: k.b * stap, c: k.c * stap, effMax: k.effMax * stap };
   }
   if (op === '+' || op === '-') {
@@ -26797,7 +26812,7 @@ function genMissing(s, lvl, perf, op) {
     return { ...k, ans: k.ans * 10, tmpl: k.tmpl.replace(/\d+/g, n => n * 10) };
   }
   if (op === '+' || op === '-') {
-    const effMax = Math.max(10, Math.round(s.max * moeilijkheid(perf, s)));
+    const effMax = plafondNu(s, perf);
     let a, b, c, poging = 0;
     do {
       b = Math.random() < 0.1 ? 1 : rnd(2, effMax - 1);
@@ -26820,8 +26835,7 @@ function genChain(s, lvl, perf) {
     const k = genChain({ ...s, max: s.max / 10 }, lvl, perf);
     return { ...k, ans: k.ans * 10, tmpl: k.tmpl.replace(/\d+/g, n => n * 10) };
   }
-  const t = moeilijkheid(perf, s);
-  const effMax = Math.max(10, Math.round(s.max * t));
+  const effMax = plafondNu(s, perf);
   const cap = Math.max(1, Math.floor(effMax / 2));
   let a, b, c, sum, tries = 0;
   do {
@@ -32774,6 +32788,23 @@ function stemRijHtml(p) {
 
 
 
+function tot10Lastig(p) {
+  const s = p.settings, u = uitdagingStand(p);
+  return s.track !== 'count' && !!u && u.stand === 'pittig'
+    && themasAan(s).join() === 'rekenen' && vraagInst(p).max <= 10;
+}
+function tot10RijHtml(p) {
+  if (!tot10Lastig(p)) return '';
+  return '<button class="gear-item stem-rij" id="tot10-lastig" type="button"><span class="gi-ico" aria-hidden="true">🌱</span>'
+    + '<span class="gi-label">Tot 10 is nog lastig<span class="gi-sub">De sommen worden nu kleiner. Eerst tellen kan ook.</span></span>'
+    + '<span class="gi-pijl" aria-hidden="true">›</span></button>';
+}
+
+
+
+
+
+
 
 
 
@@ -33664,7 +33695,7 @@ function themaKaartHtml(s, p, show) {
   const kleinKop = t => kaartKop(t).replace('class="kaart-kop"', 'class="kaart-kop klein"');
   const modus = `<div class="oe-seg" id="set-modus" data-instelling="modus">${chip('pad', 'Leerpad', !vrij)}${chip('vrij', 'Zelf kiezen', vrij)}</div>`;
   return `${tellen ? '' : `
-    <div class="set-card oefen-kaart primary wat-kaart" data-kaart="wat">${p ? stemRijHtml(p) : ''}${kleinKop(`Wat oefent ${naam}?`)}${themaTegels(s, '')}</div>`}
+    <div class="set-card oefen-kaart primary wat-kaart" data-kaart="wat">${p ? stemRijHtml(p) + tot10RijHtml(p) : ''}${kleinKop(`Wat oefent ${naam}?`)}${themaTegels(s, '')}</div>`}
     <div class="set-card oefen-kaart primary modus-kaart" data-kaart="hoe">${tellen && p ? stemRijHtml(p) : ''}${kleinKop(`Hoe oefent ${naam}?`)}${regel('Niveau', modus)}${
       (show ? show.regels : []).map(([l, h, b]) => regel(l, h, b)).join('')}</div>`;
 }
@@ -34545,6 +34576,7 @@ function bindSettings(p, s) {
   on('set-newstar', 'onclick', () => naTik(() => openNewStar('settings')));
 
 
+  on('tot10-lastig', 'onclick', () => { sndClick(); openWieBlad(); });
   on('stem-aan', 'onclick', () => { if (!db.sound) toggleSound(); renderSettings(); });
   on('set-sound', 'onclick', toggleSound);
   on('set-alsapp', 'onclick', () => openAppBlad(false));

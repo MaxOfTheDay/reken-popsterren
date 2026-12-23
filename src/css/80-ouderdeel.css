@@ -1100,7 +1100,7 @@
     color: var(--c-white); margin: -6px -8px 12px; width: calc(100% + 16px);
     border-bottom: 1px solid var(--paneel-rand); border-radius: var(--r-md) var(--r-md) 0 0;
   }
-  #settings-body .stem-rij .gi-sub { color: rgba(255,255,255,.72); font-weight: 500; }
+  #settings-body .stem-rij :is(.gi-sub, .gi-pijl) { color: rgba(255,255,255,.72); font-weight: 500; }
   #settings-body div.stem-rij { cursor: default; padding-top: 6px; padding-bottom: 8px; }
   #settings-body div.stem-rij:active { background: none; }
   #settings-body button.stem-rij:active { background: var(--vlak-hover); }

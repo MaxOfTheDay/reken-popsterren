@@ -1183,6 +1183,15 @@ function check(ok, label, detail) {
       r = await met(recent);
       check(!r.labels.length && !r.onder && !r.knop, `P · ${wat}: niets voor de ouder, dus de kaart blijft stil`, JSON.stringify(r));
     }
+    // alleen op Tot 10 en alleen als het niet lukt: één regel, naar Tellen | Rekenen in haar blad
+    const lastig = async f => { await page.evaluate(f); await met([0, 0]); return page.evaluate(() => !!document.getElementById('tot10-lastig')); };
+    check(!(await lastig(() => { db.profiles.p1.pad = { klaar: ['tot10'] }; })), 'P · lastig op Tot 20: geen regel, het spel maakt het lichter', '');
+    check(!(await lastig(() => { const p = db.profiles.p1; p.pad = { klaar: [] }; p.settings.themas = ['geld']; })), 'P · oefent ze ook geld: geen regel', '');
+    check(await lastig(() => { delete db.profiles.p1.settings.themas; }), 'P · Tot 10 is nog lastig: één regel voor de ouder', '');
+    await page.click('#tot10-lastig');
+    await page.waitForTimeout(200);
+    check(await page.evaluate(() => $('confirm-modal').classList.contains('open') && !!document.querySelector('#set-track [data-v="count"]')), 'P · en die opent haar blad, bij Tellen en Rekenen', '');
+    await page.evaluate(() => { closeConfirmModal(); db.profiles.p1.pad = null; save(); });
     // klaar voor meer: voorbij de laatste rij, met genoeg drie-sterrenshows
     await page.evaluate(() => { const p = db.profiles.p1; p.pad = { klaar: LEERPAD.map(x => x.id), rij: 'alles' }; p.grensDrie = 99; p.settings.mode = 'typ'; save(); });
     r = await met([]);
