@@ -1724,7 +1724,8 @@ function check(ok, label, detail) {
     });
     check(r.mee && r.noot && !r.leeg, 'T · iPhone met sterren: stap 1 "Neem je sterren mee", en in de app Plakken', JSON.stringify(r));
     // De link: een nieuwe code van A, geopend op een leeg toestel E -- het spel
-    // opent meteen op "Sterren gevonden", en het hekje is uit de adresbalk.
+    // opent met de code ingevuld, en pas een tik haalt ze op (de code werkt maar
+    // één keer). Het hekje is uit de adresbalk.
     await c2.page.evaluate(() => closeConfirmModal());
     await a.page.evaluate(() => closeConfirmModal());
     await naarAnder(a.page);
@@ -1736,11 +1737,24 @@ function check(ok, label, detail) {
     await e.page.waitForTimeout(1800);
     r = await e.page.evaluate(() => ({
       titel: document.getElementById('confirm-title').textContent,
-      knop: (document.getElementById('oz-ja') || {}).textContent,
+      code: [...document.querySelectorAll('#oz-blad .oz-c')].map(x => x.textContent).join(''),
+      knop: !!document.getElementById('oz-haal'), uitleg: /beginscherm/.test(document.getElementById('oz-blad').textContent),
       hekje: location.hash,
     }));
-    check(/Sterren gevonden/.test(r.titel) && r.knop === 'Zet op dit toestel' && r.hekje === '',
-      'T · een ophaallink opent meteen "Sterren gevonden", en het hekje gaat weg', JSON.stringify(r));
+    check(/Van ander toestel/.test(r.titel) && r.code === code3 && r.knop && !r.uitleg && r.hekje === '',
+      'T · een ophaallink opent met de code ingevuld, en het hekje gaat weg', JSON.stringify(r));
+    check(!codes.get(code3).opgehaald, 'T · en de code is nog niet verbruikt zolang er niet op getikt is', code3);
+    await tik(e.page, '#oz-haal');
+    await e.page.waitForSelector('#oz-ja');
+    r = await e.page.evaluate(() => ({ titel: document.getElementById('confirm-title').textContent, knop: document.getElementById('oz-ja').textContent }));
+    check(/Sterren gevonden/.test(r.titel) && r.knop === 'Zet op dit toestel' && codes.get(code3).opgehaald, 'T · de tik haalt ze op', JSON.stringify(r));
+    // op een iPhone opent zo'n link altijd de browser: dan staat erbij waar de code ook kan
+    const ip = await fresh([], { ctx: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' } });
+    await ip.page.goto(APP_URL + '&overzet#ophalen=482913');
+    await ip.page.waitForSelector('#oz-haal', { timeout: 6000 });
+    r = await ip.page.evaluate(() => document.getElementById('oz-onder').textContent);
+    check(/icoon op je beginscherm/.test(r), 'T · op een iPhone in Safari staat erbij dat de code ook in de app kan', r);
+    await ip.ctx.close();
     // Plakken: haalt de code uit wat er op het klembord staat (hier nagebootst)
     await e.page.evaluate(() => closeConfirmModal());
     await tik(a.page, '#oz-dicht');
@@ -1753,6 +1767,40 @@ function check(ok, label, detail) {
     await e.page.waitForTimeout(400);
     r = await e.page.evaluate(() => document.getElementById('confirm-title').textContent);
     check(/Sterren gevonden/.test(r), 'T · Plakken vindt de code in de gedeelde tekst', r);
+    // Een link die binnenkomt terwijl er iemand speelt: na het vervangen is er geen
+    // ster gekozen, en dan hoort de sterrenkeuze er te staan -- niet een show waarin
+    // geen tik meer iets doet. En "↶ Terug" terwijl er alweer iemand speelt ook.
+    const actief = page => page.evaluate(() => ({ scherm: document.querySelector('.screen.active').id, cur, show: !!G, stop: document.getElementById('quit-modal').classList.contains('open'), namen: profileKeys().map(k => db.profiles[k].name).join() }));
+    for (const [waar, id, ga] of [['de kaart', 'map', () => {}], ['een show', 'game', () => { startLevel(1); submitAnswer(G.qs[0].ans, null); }],
+      ['Show stoppen?', 'game', () => { startLevel(1); submitAnswer(G.qs[0].ans, null); G.idx = 1; askQuit(); }], ['memory', 'memory', () => startMemory()], ['de kleedkamer', 'dress', () => openKleedkamer()]]) {
+      const f = await fresh(['Dora']);
+      const fouten = pageErrors.length, code = String(++nr);
+      codes.set(code, { save: neergelegd });
+      await f.ctx.route(ADRES + '**', ontvanger);
+      await f.page.goto(APP_URL + '&overzet');
+      await f.page.waitForFunction(() => typeof db === 'object' && !!db.profiles.p1);
+      await f.page.evaluate(() => selectProfile('p1'));
+      await f.page.waitForTimeout(900);
+      await f.page.evaluate(ga);
+      // rechtstreeks: een nieuw hekje telt in de browser ook als een stap terug, en dan staat er alweer een ander scherm
+      await f.page.evaluate(c => openCodeBlad(true, c), code);
+      await f.page.waitForSelector('#oz-haal', { timeout: 6000 });
+      await f.page.evaluate(() => document.getElementById('oz-haal').click());
+      await f.page.waitForSelector('#oz-ja');
+      const voor = await actief(f.page);
+      await f.page.evaluate(() => document.getElementById('oz-ja').click());
+      await f.page.waitForTimeout(1600);   // vast: de volgende vraag van de oude show had nu moeten komen
+      let s = await actief(f.page);
+      check(voor.scherm === 'screen-' + id && voor.cur === 'p1' && s.scherm === 'screen-profile' && s.cur === null && !s.show && !s.stop && s.namen === 'Anna,Bas' && pageErrors.length === fouten,
+        `T · overgezet tijdens ${waar}: je staat op de sterrenkeuze`, JSON.stringify([voor, s]) + pageErrors.slice(fouten).join());
+      if (waar === 'een show') {
+        await f.page.evaluate(() => { selectProfile('p1'); document.querySelector('#toast .toast-terug').click(); });
+        await f.page.waitForTimeout(400);
+        s = await actief(f.page);
+        check(s.scherm === 'screen-profile' && s.namen === 'Dora' && pageErrors.length === fouten, 'T · ↶ Terug terwijl er al iemand speelt: ook de sterrenkeuze', JSON.stringify(s));
+      }
+      await f.ctx.close();
+    }
     // Eén stap tegelijk: geen balk en geen "Gekopieerd". Kan het toestel delen,
     // dan opent het deelvenster meteen, en na het delen staat er stap 2.
     await a.page.evaluate(() => closeConfirmModal());

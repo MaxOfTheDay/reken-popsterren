@@ -11602,6 +11602,8 @@
     position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px;
     border: 0; background: transparent; color: transparent; caret-color: transparent;
   }
+
+  .oz-invoer + .oz-groot { margin: 14px 0 20px; }
   .oz-waar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: var(--tx-klein); color: var(--paper-ink-muted); }
   .oz-blad .ab-kbd {
     display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 8px;
@@ -34818,6 +34820,20 @@ function backupVormOk(data) {
 
 
 
+
+
+function sterLos() {
+  if ($('screen-settings').classList.contains('active')) { cur = null; return; }
+  modalDicht('quit-modal');
+  stopSpot();
+  cancelSpeech();
+  G = M = null;
+  goProfiles();
+}
+
+
+
+
 function backupToepassen(data) {
   const next = data;
   if (typeof next.sound !== 'boolean') next.sound = true;
@@ -34825,9 +34841,9 @@ function backupToepassen(data) {
   try { saveHerstel(next); }
   catch (e) { return false; }
   const oud = db;
+  sterLos();
   db = next;
   normalizeProfiles();
-  cur = null;
   setKey = null;
   save();
 
@@ -34890,7 +34906,7 @@ function vervangVraag({ titel, data, wanneer, melding }) {
         return { melding: '', terug: null };
       }
       renderSettings();
-      return { melding, terug: () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); } };
+      return { melding, terug: () => { sterLos(); db = oud; setKey = null; vorigeZet(oudeVorige); } };
     },
   });
 }
@@ -35242,11 +35258,15 @@ function openCodeBlad(vanStart, code) {
 
 
 
+
+  const inBrowser = code && /^ios/.test(beginschermSoort()) && !speeltAlsApp();
   ozToon(ozIco('hier') + ' Van ander toestel',
-    (plak ? `<button class="btn purple oz-groot" id="oz-plak" type="button">${ozIco('plak')} Plakken</button><div class="oz-of">of typ de code</div>` : '')
+    (plak && !code ? `<button class="btn purple oz-groot" id="oz-plak" type="button">${ozIco('plak')} Plakken</button><div class="oz-of">of typ de code</div>` : '')
     + `<div class="oz-invoer">${ozCodeHtml('', '', 0)}
        <input id="oz-veld" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="Code van zes cijfers"></div>
-     <div class="oz-onder" id="oz-onder"><div class="oz-waar">Op het andere toestel: <span class="ab-kbd">⚙️ Ouders › ${sterrenRijNaam()}</span></div></div>`,
+     ${code ? '<button class="btn purple oz-groot" id="oz-haal" type="button">Haal de sterren op</button>' : ''}
+     <div class="oz-onder" id="oz-onder">${!code ? `<div class="oz-waar">Op het andere toestel: <span class="ab-kbd">⚙️ Ouders › ${sterrenRijNaam()}</span></div>`
+      : inBrowser ? `<div class="oz-waar">Speel je via het icoon op je beginscherm? Typ de code dan daar: <span class="ab-kbd">⚙️ Ouders › ${sterrenRijNaam()}</span></div>` : ''}</div>`,
     '<button class="btn small paper" id="oz-dicht">Annuleer</button>');
   $('oz-blad').dataset.nr = nr;
   $('oz-dicht').onclick = closeConfirmModal;
@@ -35255,7 +35275,7 @@ function openCodeBlad(vanStart, code) {
   const teken = () => {
     const v = veld.value;
     const soort = fout ? 'fout' : bezig ? 'laden' : '';
-    $('oz-blad').querySelector('.oz-code').outerHTML = ozCodeHtml(fout || v, soort, fout || bezig ? -1 : Math.min(v.length, 5));
+    $('oz-blad').querySelector('.oz-code').outerHTML = ozCodeHtml(fout || v, soort, fout || bezig || $('oz-haal') ? -1 : Math.min(v.length, 5));
   };
   veld.oninput = () => {
     if (bezig) return;
@@ -35265,6 +35285,7 @@ function openCodeBlad(vanStart, code) {
     teken();
     if (v.length < 6) return;
     bezig = true;
+    if ($('oz-haal')) { $('oz-haal').remove(); $('oz-onder').innerHTML = ''; }
     teken();
     ozVraag('haal', JSON.stringify({ code: v })).then(
       r => {
@@ -35293,7 +35314,15 @@ function openCodeBlad(vanStart, code) {
     veld.oninput();
   }, () => {});
 
-  if (code) { veld.value = code; veld.oninput(); return; }
+
+
+
+  if (code) {
+    veld.value = code;
+    teken();
+    $('oz-haal').onclick = () => { sndClick(); veld.oninput(); };
+    return;
+  }
 
 
   if (!plak) veld.focus();
@@ -35346,7 +35375,7 @@ function ozGevonden(data, vanStart) {
 
 
 
-    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); });
+    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { sterLos(); db = oud; setKey = null; vorigeZet(oudeVorige); });
     else showToast('✓ Sterren overgezet');
     if (vanStart) confetti(50);
   };

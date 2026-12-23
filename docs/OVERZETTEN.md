@@ -10,7 +10,8 @@ toestel A   ⚙️ › Ander toestel en back-up
               › Naar ander toestel      -> de save naar de Worker, een code terug;
                                            "Deel link" deelt …/#ophalen=<code>, en
                                            de link staat ook op het klembord
-toestel B   de link aantikken           -> het spel opent op "Sterren ophalen", ingevuld
+toestel B   de link aantikken           -> het spel opent op "Van ander toestel", ingevuld;
+                                           pas "Haal de sterren op" verbruikt de code
             of: ⚙️ › Ander toestel en back-up › Van ander toestel
                                         -> Plakken (de link of de cijfers), of typen
             de save terug, de Worker gooit hem weg
