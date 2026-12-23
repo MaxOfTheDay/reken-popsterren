@@ -286,10 +286,12 @@ vastloopt.
   keer, noemt het kind bij naam, zegt wat er *blijft*, doet niets bij "nee", en
   laat na "ja" de naam, de plek in de rij én alle oefeninstellingen staan;
 - **verwijderen** — zelfde grendel, en de vraag noemt de ster die verdwijnt;
-- **back-up** — wat eruit komt bevat alle sterren plus de app-brede schakelaars;
-  terugzetten vraagt eerst, verandert tot dat moment niets, en zet daarna precies
-  de sterren, diamanten en instellingen uit het bestand terug. Tweemaal hetzelfde
-  bestand geeft tweemaal hetzelfde resultaat;
+- **back-up** — met de knoppen van de ouder: het gedownloade bestand is precies
+  wat het toestel bewaart; terugzetten vraagt eerst (met de sterren van beide
+  kanten), verandert tot dat moment niets, en zet daarna elk veld uit het bestand
+  terug. Tweemaal hetzelfde bestand geeft tweemaal hetzelfde resultaat;
+- **de vorige stand** — wat een terugzetting of overzetting verving is later nog
+  terug te halen, ook na herladen, en ook dat is weer terug te draaien;
 - **een kapotte back-up** — onleesbaar, half, of leeg: een melding, en de opslag
   blijft onaangeraakt;
 - **de plakkende kop** — krimpt bij scrollen en wordt bovenaan weer ruim, maar

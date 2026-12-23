@@ -372,6 +372,7 @@ function check(ok, label, detail) {
       return { ster: q.stars[1] || 0, level: q.level, dia: q.diamonds, shows: (q.recent || []).length, scherm: document.querySelector('.screen.active').id };
     });
     // Speelt show 1. mis: zoveel vragen eerst één keer fout; gemist: zoveel vragen twee keer.
+    // Een vraag die nog eens terugkomt (planTerug) telt niet, dus die gaat altijd goed.
     // Stopt meteen na het laatste antwoord, in dezelfde taak: wat er dan op schijf staat telt.
     const speel = async (mis = 0, gemist = 0) => {
       await page.evaluate(() => { selectProfile('p1'); startLevel(1); });
@@ -379,7 +380,10 @@ function check(ok, label, detail) {
       for (let i = 0; i < vragen; i++) {
         await page.waitForFunction(n => __game() && __game().idx === n && !__game().lock
           && document.querySelector('#screen-game.active .choice-btn'), i, { timeout: 15000 });
-        const twee = i < gemist;
+        const terug = await page.evaluate(() => !!__game().qs[__game().idx].terug);
+        const twee = !terug && gemist > 0, een = !terug && !twee && mis > 0;
+        if (twee) gemist--;
+        if (een) mis--;
         const uit = await page.evaluate(([fout, laatste]) => {
           const q = __game().qs[__game().idx], knop = goed => [...document.querySelectorAll('.choice-btn')]
             .find(b => (Number(b.dataset.v) === q.ans) === goed && !b.disabled);
@@ -388,7 +392,7 @@ function check(ok, label, detail) {
           if (!laatste) return null;
           const s = JSON.parse(localStorage.getItem(LS_KEY)).profiles.p1;
           return { ster: s.stars[1] || 0, level: s.level, dia: s.diamonds, scherm: document.querySelector('.screen.active').id };
-        }, [twee ? 2 : i < mis ? 1 : 0, i === vragen - 1]);
+        }, [twee ? 2 : een ? 1 : 0, i === vragen - 1]);
         if (uit) return uit;
         if (twee) {   // na een tweede misser gaat het pas verder met een tik op het goede antwoord
           await page.waitForSelector('.wijs-hand', { timeout: 8000 });
