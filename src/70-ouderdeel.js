@@ -1655,16 +1655,17 @@ function opslagRijHtml() {
    raken; grijs daarna. Alleen hier, in het ouderdeel: een kind krijgt hier nooit
    een melding over te zien. */
 const BACKUP_OUD_DAGEN = 28;
-function backupDagen(nu) {
-  const t = db.backupAt ? Date.parse(db.backupAt) : NaN;
+function backupDagen(nu) { return dagenGeleden(db.backupAt, nu); }
+function dagenGeleden(wanneer, nu) {
+  const t = wanneer ? Date.parse(wanneer) : NaN;
   return isNaN(t) ? null : Math.max(0, Math.floor(((nu || Date.now()) - t) / 86400000));
 }
 function backupOud(nu) {
   const dagen = backupDagen(nu);
   return dagen === null || dagen > BACKUP_OUD_DAGEN;
 }
-function backupWanneer(nu) {
-  const dagen = backupDagen(nu);
+function backupWanneer(nu) { return dagenTekst(backupDagen(nu)); }
+function dagenTekst(dagen) {
   return dagen === null ? 'Nog nooit gemaakt'
     : dagen === 0 ? 'Vandaag'
     : dagen === 1 ? 'Gisteren'
@@ -1810,6 +1811,7 @@ function deelOver() {
    hiervandaan aangeroepen.
      titel   wat er gebeurt, als vraag ("Lotte verwijderen?") -- tekst, geen html
      weg     wat er verdwijnt (html: namen dus door esc)
+     komt    wat ervoor in de plaats komt (html); leeg laat de regel weg
      blijft  wat er blijft; leeg laat de regel weg
      ja      het woord op de rode knop
      nee     optioneel: waar "Nee, terug" heen gaat (anders: venster dicht)
@@ -1817,12 +1819,13 @@ function deelOver() {
              hoe het teruggedraaid wordt (zie meldMetTerug)
    Staat er geen recente back-up (backupOud), dan staat er een amberen regel
    onder, met "Eerst maken": dat maakt hem meteen, zonder de vraag te verlaten. */
-function gevaarVraag({ titel, weg, blijft, ja, nee, doe }) {
+function gevaarVraag({ titel, weg, komt, blijft, ja, nee, doe }) {
   showConfirm(titel, '', ja, () => {
     const { melding, terug } = doe();
     if (melding) meldMetTerug(melding, terug);   // geen melding: het ging niet door
   });
   $('confirm-body').innerHTML = `<div class="gv-lijst"><div><b>Weg:</b> ${weg}</div>`
+    + (komt ? `<div><b>Komt:</b> ${komt}</div>` : '')
     + (blijft ? `<div><b>Blijft:</b> ${blijft}</div>` : '') + '</div>'
     + (profileKeys().length && backupOud() ? `<button class="gv-backup" id="gv-backup" type="button">`
       + `<span aria-hidden="true">🗄️</span><span class="gv-wanneer">${backupDagen() === null ? 'Geen back-up' : `Back-up ${backupWanneer().replace(' geleden', '')} oud`}</span>`
@@ -2513,12 +2516,75 @@ function backupToepassen(data) {
   if (typeof next.haptics !== 'boolean') next.haptics = true;
   try { Object.values(next.profiles).forEach(migrate); }
   catch (e) { return false; }
+  const oud = db;
   db = next;             // normalizeProfiles leest de globale db
   normalizeProfiles();
   cur = null;
   setKey = null;         // naar het overzicht: daar staan alle teruggezette sterren
   save();
+  // pas ná save(): is de opslag bijna vol, dan gaan de nieuwe sterren voor
+  if (profileKeys(oud.profiles).length) vorigeZet(JSON.stringify({ op: new Date().toISOString(), save: oud }));
   return true;
+}
+
+/* ---- De vorige stand --------------------------------------------------------
+   Terugzetten en overzetten vervangen alle sterren tegelijk, en een ouder die het
+   verkeerde bestand kiest merkt dat pas als een kind gaat spelen -- lang nadat de
+   melding met "↶ Terug" weg is (TERUG_DUUR). Dus blijft wat er stond onder een
+   eigen sleutel bewaard, en staat er in het blad een rij om het terug te halen.
+   Eén stand, de laatste. Die rij gaat door dezelfde deur (backupToepassen) en
+   bewaart dus op zijn beurt wat hij vervangt: ook dat is terug te draaien.
+   Lukt het bewaren niet (opslag vol), dan blijft de melding met Terug over. */
+const VORIGE_KEY = LS_KEY + '.vorige';
+function vorigeRuw() { try { return localStorage.getItem(VORIGE_KEY); } catch (e) { return null; } }
+function vorigeZet(tekst) {
+  if (demoStand) return;
+  try {
+    if (tekst === null) localStorage.removeItem(VORIGE_KEY); else localStorage.setItem(VORIGE_KEY, tekst);
+  } catch (e) {
+    // vol of dicht: dan alleen de melding met Terug. Een oudere stand mag dan
+    // niet blijven staan, want die is niet "de vorige".
+    try { localStorage.removeItem(VORIGE_KEY); } catch (e2) { /* dicht */ }
+  }
+}
+// { op, save }, of null als er niets (leesbaars) staat
+function vorigeStand() {
+  try {
+    const v = JSON.parse(vorigeRuw());
+    return v && backupVormOk(v.save) ? v : null;
+  } catch (e) { return null; }
+}
+// "Sem ⭐ 12 en Noor ⭐ 3" -- voor beide kanten van de vraag, zodat je ziet welke de volste is
+function sterrenLijst(profielen) {
+  return opsomming(profileKeys(profielen).map(k => `${esc(profielen[k].name)} ⭐ ${totalStarCount(profielen[k])}`));
+}
+/* De vraag vóór alle sterren vervangen worden, voor een bestand en voor de vorige
+   stand. data is gekeurd (backupVormOk); wanneer is de datum van die stand. */
+function vervangVraag({ titel, data, wanneer, melding }) {
+  let kopie;
+  try {
+    kopie = JSON.parse(JSON.stringify(data));
+    Object.values(kopie.profiles).forEach(migrate);
+  } catch (e) {
+    showNotice('Oeps!', 'Dit back-upbestand is beschadigd; er is niets veranderd.');
+    return;
+  }
+  const dagen = dagenGeleden(wanneer);
+  gevaarVraag({
+    titel,
+    weg: profileKeys().length ? `wat er nu op dit toestel staat: ${sterrenLijst(db.profiles)}.` : 'niets, er staan hier nog geen sterren.',
+    komt: `${sterrenLijst(kopie.profiles) || 'geen sterren'}${dagen === null ? '' : `, van ${dagenTekst(dagen).toLowerCase()}`}.`,
+    ja: 'Ja, terugzetten',
+    doe: () => {
+      const oud = db, oudeVorige = vorigeRuw();   // backupToepassen zet een nieuwe db neer; deze blijft heel
+      if (!backupToepassen(data)) {
+        showNotice('Oeps!', 'Dit back-upbestand is beschadigd; er is niets veranderd.');
+        return { melding: '', terug: null };
+      }
+      renderSettings();
+      return { melding, terug: () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); } };
+    },
+  });
 }
 
 // Een eerder opgeslagen back-upbestand inlezen en terugzetten. Overschrijft
@@ -2535,21 +2601,7 @@ function importData(file) {
       showNotice('Oeps!', 'Kon dit bestand niet lezen. Kies een geldig back-upbestand.');
       return;
     }
-    const hier = profileKeys().map(k => esc(db.profiles[k].name));
-    gevaarVraag({
-      titel: 'Back-up terugzetten?',
-      weg: hier.length ? `wat er nu op dit toestel staat: ${opsomming(hier)}.` : 'niets, er staan hier nog geen sterren.',
-      ja: 'Ja, terugzetten',
-      doe: () => {
-        const oud = db;          // backupToepassen zet een nieuwe db neer; deze blijft heel
-        if (!backupToepassen(data)) {
-          showNotice('Oeps!', 'Dit back-upbestand is beschadigd; er is niets veranderd.');
-          return { melding: '', terug: null };
-        }
-        renderSettings();
-        return { melding: '✓ Back-up geladen', terug: () => { db = oud; cur = null; setKey = null; } };
-      },
-    });
+    vervangVraag({ titel: 'Back-up terugzetten?', data, wanneer: data.backupAt, melding: '✓ Back-up geladen' });
   };
   reader.onerror = () => showNotice('Oeps!', 'Kon dit bestand niet lezen.');
   reader.readAsText(file);
@@ -2566,6 +2618,7 @@ function importData(file) {
                            (zie hieronder).
      Back-up maken         het bestand (exportData), met de datum eronder
      Terugzetten           het bestand terug (importData)
+     Vorige stand terug    alleen als er net iets vervangen is (= De vorige stand)
 
    Een rij zonder › doet meteen iets, zoals Geluid. Hier stonden eerst vier tegels
    van hetzelfde gewicht en daarna twee bladen; allebei maakten ze niet duidelijk
@@ -2589,6 +2642,7 @@ function openBackupBlad() {
      Terugzetten als rij. Een back-up van nul sterren schreef een leeg bestand
      weg dat er precies zo uitzag als een echte. */
   const leeg = !profileKeys().length;
+  const vorige = vorigeStand();
   $('confirm-title').textContent = '💾 ' + sterrenRijNaam();
   $('confirm-body').innerHTML = `<div class="bb-blad">`
     + (oz ? (leeg
@@ -2598,6 +2652,7 @@ function openBackupBlad() {
     + (oz && !leeg ? rij('bb-van', '🔢', 'Van ander toestel', true) : '')
     + (leeg ? '' : rij('bb-maak', '📥', 'Back-up maken' + backupBladStandHtml()))
     + rij('bb-terug', '📤', 'Terugzetten')
+    + (vorige ? rij('bb-vorige', '↩️', `Vorige stand terug<span class="gi-sub">${sterrenLijst(vorige.save.profiles)}</span>`) : '')
     + '</div></div>';
   $('confirm-actions').innerHTML = klaarKnop('bb-dicht');
   $('bb-dicht').onclick = closeConfirmModal;
@@ -2609,6 +2664,10 @@ function openBackupBlad() {
   // het bestandsveld staat in het paneel (importInvoerHtml); de vraag erna gebruikt
   // dit venster opnieuw, dus eerst dicht
   $('bb-terug').onclick = () => { closeConfirmModal(); const f = $('set-import-file'); if (f) f.click(); };
+  if (vorige) $('bb-vorige').onclick = () => {
+    sndClick();
+    vervangVraag({ titel: 'Vorige stand terug?', data: vorige.save, wanneer: vorige.op, melding: '✓ Vorige stand staat er weer' });
+  };
   $('confirm-modal').classList.add('open');
   syncBackGuard();
 }
@@ -2972,14 +3031,14 @@ function ozGevonden(data, vanStart) {
   $('oz-dicht').onclick = closeConfirmModal;
   $('oz-ja').onclick = () => {
     closeConfirmModal();
-    const oud = db;            // backupToepassen zet een nieuwe db neer; deze blijft heel
+    const oud = db, oudeVorige = vorigeRuw();   // backupToepassen zet een nieuwe db neer; deze blijft heel
     if (!backupToepassen(data)) { showNotice('Oeps!', 'Deze sterren zijn beschadigd; er is niets veranderd.'); return; }
     if ($('screen-settings').classList.contains('active')) renderSettings();
     renderProfiles();
     // Vervangen gooit weg wat er stond, dus net als bij elke ander verlies een
     // melding met Terug (zie meldMetTerug). Het blad zelf blijft zijn eigen vorm:
     // het is geen vraag maar een voorbeeld van wat er komt.
-    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { db = oud; cur = null; setKey = null; });
+    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); });
     else showToast('✓ Sterren overgezet');
     if (vanStart) confetti(50);
   };

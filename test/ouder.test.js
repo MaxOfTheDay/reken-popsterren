@@ -570,9 +570,8 @@ function check(ok, label, detail) {
   }
 
   /* ================= G · Back-up eruit en er weer in ================= */
-  /* De heenweg (exportData) schrijft een bestand weg; dat is de browser en niet
-     de app. Wat hier getest wordt is de inhoud van dat bestand plus de terugweg:
-     dezelfde JSON er weer in moet exact dezelfde voortgang geven. */
+  /* Met de knoppen die een ouder gebruikt: "Back-up maken" levert een bestand in
+     de downloadmap, en dát bestand gaat er via "Terugzetten" weer in. */
   {
     const { ctx, page } = await fresh();
     await page.evaluate(() => {
@@ -582,10 +581,26 @@ function check(ok, label, detail) {
       db.sound = false;
       save();
     });
-    const bestand = await page.evaluate(() => JSON.stringify(db, null, 2));
-    check(/"profiles"/.test(bestand) && /Anna/.test(bestand) && /Bas/.test(bestand),
-      'de back-up bevat alle sterren', bestand.slice(0, 60));
-    check(/"sound": false/.test(bestand), 'en de app-brede schakelaars', bestand.slice(0, 60));
+    const blad = async () => {
+      await open(page, null, null);
+      await page.click('#set-backup');
+      await page.waitForSelector('#bb-terug');
+    };
+    const kies = async inhoud => {
+      await blad();
+      const [kiezer] = await Promise.all([page.waitForEvent('filechooser'), page.click('#bb-terug')]);
+      await kiezer.setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(inhoud) });
+      await page.waitForSelector('#confirm-yes');
+    };
+    await blad();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bb-maak')]);
+    const bestand = require('fs').readFileSync(await dl.path(), 'utf8');
+    const opgeslagen = await page.evaluate(() => JSON.parse(localStorage.getItem(LS_KEY)));
+    check(/^rekensterren-backup-.*\.json$/.test(dl.suggestedFilename()), '"Back-up maken" levert een bestand', dl.suggestedFilename());
+    check(JSON.stringify(JSON.parse(bestand)) === JSON.stringify(opgeslagen),
+      'en daar staat precies in wat het toestel bewaart', bestand.slice(0, 80));
+    check(await page.evaluate(() => !document.getElementById('bb-vorige')), 'zonder vervanging geen rij "Vorige stand terug"', 'staat er');
+    await page.click('#bb-dicht');
     // alles slopen, en dan terugzetten
     await page.evaluate(() => {
       db.profiles.p1.stars = {}; db.profiles.p1.diamonds = 0;
@@ -593,20 +608,16 @@ function check(ok, label, detail) {
       db.sound = true;
       save();
     });
-    await open(page, 'p1', 'beheer');
-    await page.waitForTimeout(150);
-    await page.evaluate(txt => {
-      const f = new File([txt], 'backup.json', { type: 'application/json' });
-      importData(f);
-    }, bestand);
-    await page.waitForTimeout(400);
+    const gesloopt = await page.evaluate(() => JSON.stringify(db.profiles));
+    await kies(bestand);
     let r = await page.evaluate(() => ({
       gevraagd: document.getElementById('confirm-modal').classList.contains('open'),
       tekst: document.getElementById('confirm-body').textContent,
       nu: Object.keys(db.profiles).length,
     }));
     check(r.gevraagd, 'terugzetten vraagt eerst om bevestiging', 'geen venster');
-    check(/Weg:.*Anna/.test(r.tekst), 'en zegt wat er verdwijnt', r.tekst);
+    check(/Weg:.*Anna ⭐ 0/.test(r.tekst) && /Komt:.*Anna ⭐ 4 en Bas ⭐ 2, van vandaag/.test(r.tekst),
+      'en zegt wat er verdwijnt en wat ervoor komt, met de sterren', r.tekst);
     check(r.nu === 1, 'en verandert nog niets zolang er niet bevestigd is', 'n=' + r.nu);
     await page.click('#confirm-yes');
     await page.waitForTimeout(400);
@@ -626,14 +637,37 @@ function check(ok, label, detail) {
       'en dat geldt voor élke ster in het bestand', JSON.stringify(r.bas));
     check(r.geluid === false, 'ook de app-brede schakelaars komen mee', JSON.stringify(r.geluid));
     check(r.cur === null, 'en er blijft geen ster uit het oude bestand geselecteerd', String(r.cur));
+    const heel = await page.evaluate(() => JSON.stringify(db.profiles));
+    check(heel === JSON.stringify(JSON.parse(bestand).profiles), 'elk veld van elke ster is hetzelfde als in het bestand', heel.slice(0, 80));
+    // de vorige stand: ook morgen nog terug te halen, en dat zelf ook weer
+    await page.reload();
+    await page.waitForFunction(() => typeof db === 'object' && Object.keys(db.profiles).length === 2);
+    await blad();
+    r = await page.evaluate(() => document.getElementById('bb-vorige').textContent);
+    check(/Vorige stand terug.*Anna ⭐ 0/.test(r), 'na het vervangen staat er een rij "Vorige stand terug", ook na herladen', r);
+    await page.click('#bb-vorige');
+    await page.click('#confirm-yes');
+    await page.waitForSelector('#toast .toast-terug');
+    r = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem(LS_KEY)).profiles));
+    check(r === gesloopt, 'die zet terug wat er vóór het vervangen stond', r.slice(0, 80));
+    await page.click('#toast .toast-terug');
+    r = await page.evaluate(() => ({ nu: JSON.stringify(JSON.parse(localStorage.getItem(LS_KEY)).profiles), vorige: JSON.stringify(vorigeStand().save.profiles) }));
+    check(r.nu === heel && r.vorige === gesloopt, '↶ Terug draait ook dat terug, en laat de vorige stand staan', r.nu.slice(0, 80));
+    // een volle opslag: de nieuwe sterren staan er, de vorige stand niet -- en niets gaat stuk
+    r = await page.evaluate(() => {
+      const echt = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { if (/vorige$/.test(k)) throw new DOMException('vol', 'QuotaExceededError'); return echt.call(this, k, v); };
+      const gelukt = backupToepassen(JSON.parse(JSON.stringify(db)));
+      Storage.prototype.setItem = echt;
+      return { gelukt, vorige: vorigeStand(), n: Object.keys(JSON.parse(localStorage.getItem(LS_KEY)).profiles).length };
+    });
+    check(r.gelukt && r.vorige === null && r.n === 2, 'opslag vol: vervangen lukt, en er staat geen oudere "vorige" te liegen', JSON.stringify(r));
     // en de rondgang komt tot rust: nog een keer hetzelfde bestand erin geeft
     // hetzelfde resultaat (geen dubbele beloningen, geen oplopende tellers)
     const na1 = await page.evaluate(() => JSON.stringify(db.profiles));
-    await page.evaluate(txt => { const f = new File([txt], 'b.json', { type: 'application/json' }); importData(f); }, bestand);
-    await page.waitForTimeout(400);
+    await kies(bestand);
     await page.click('#confirm-yes');
-    await page.waitForTimeout(400);
-    await page.evaluate(() => { const b = document.getElementById('confirm-ok'); if (b) b.click(); });
+    await page.waitForSelector('#toast .toast-terug');
     const na2 = await page.evaluate(() => JSON.stringify(db.profiles));
     check(na1 === na2, 'tweemaal dezelfde back-up terugzetten geeft tweemaal hetzelfde', 'verschil');
     await ctx.close();

@@ -33657,16 +33657,17 @@ function opslagRijHtml() {
 
 
 const BACKUP_OUD_DAGEN = 28;
-function backupDagen(nu) {
-  const t = db.backupAt ? Date.parse(db.backupAt) : NaN;
+function backupDagen(nu) { return dagenGeleden(db.backupAt, nu); }
+function dagenGeleden(wanneer, nu) {
+  const t = wanneer ? Date.parse(wanneer) : NaN;
   return isNaN(t) ? null : Math.max(0, Math.floor(((nu || Date.now()) - t) / 86400000));
 }
 function backupOud(nu) {
   const dagen = backupDagen(nu);
   return dagen === null || dagen > BACKUP_OUD_DAGEN;
 }
-function backupWanneer(nu) {
-  const dagen = backupDagen(nu);
+function backupWanneer(nu) { return dagenTekst(backupDagen(nu)); }
+function dagenTekst(dagen) {
   return dagen === null ? 'Nog nooit gemaakt'
     : dagen === 0 ? 'Vandaag'
     : dagen === 1 ? 'Gisteren'
@@ -33819,12 +33820,14 @@ function deelOver() {
 
 
 
-function gevaarVraag({ titel, weg, blijft, ja, nee, doe }) {
+
+function gevaarVraag({ titel, weg, komt, blijft, ja, nee, doe }) {
   showConfirm(titel, '', ja, () => {
     const { melding, terug } = doe();
     if (melding) meldMetTerug(melding, terug);
   });
   $('confirm-body').innerHTML = `<div class="gv-lijst"><div><b>Weg:</b> ${weg}</div>`
+    + (komt ? `<div><b>Komt:</b> ${komt}</div>` : '')
     + (blijft ? `<div><b>Blijft:</b> ${blijft}</div>` : '') + '</div>'
     + (profileKeys().length && backupOud() ? `<button class="gv-backup" id="gv-backup" type="button">`
       + `<span aria-hidden="true">🗄️</span><span class="gv-wanneer">${backupDagen() === null ? 'Geen back-up' : `Back-up ${backupWanneer().replace(' geleden', '')} oud`}</span>`
@@ -34515,12 +34518,75 @@ function backupToepassen(data) {
   if (typeof next.haptics !== 'boolean') next.haptics = true;
   try { Object.values(next.profiles).forEach(migrate); }
   catch (e) { return false; }
+  const oud = db;
   db = next;
   normalizeProfiles();
   cur = null;
   setKey = null;
   save();
+
+  if (profileKeys(oud.profiles).length) vorigeZet(JSON.stringify({ op: new Date().toISOString(), save: oud }));
   return true;
+}
+
+
+
+
+
+
+
+
+
+const VORIGE_KEY = LS_KEY + '.vorige';
+function vorigeRuw() { try { return localStorage.getItem(VORIGE_KEY); } catch (e) { return null; } }
+function vorigeZet(tekst) {
+  if (demoStand) return;
+  try {
+    if (tekst === null) localStorage.removeItem(VORIGE_KEY); else localStorage.setItem(VORIGE_KEY, tekst);
+  } catch (e) {
+
+
+    try { localStorage.removeItem(VORIGE_KEY); } catch (e2) { }
+  }
+}
+
+function vorigeStand() {
+  try {
+    const v = JSON.parse(vorigeRuw());
+    return v && backupVormOk(v.save) ? v : null;
+  } catch (e) { return null; }
+}
+
+function sterrenLijst(profielen) {
+  return opsomming(profileKeys(profielen).map(k => `${esc(profielen[k].name)} ⭐ ${totalStarCount(profielen[k])}`));
+}
+
+
+function vervangVraag({ titel, data, wanneer, melding }) {
+  let kopie;
+  try {
+    kopie = JSON.parse(JSON.stringify(data));
+    Object.values(kopie.profiles).forEach(migrate);
+  } catch (e) {
+    showNotice('Oeps!', 'Dit back-upbestand is beschadigd; er is niets veranderd.');
+    return;
+  }
+  const dagen = dagenGeleden(wanneer);
+  gevaarVraag({
+    titel,
+    weg: profileKeys().length ? `wat er nu op dit toestel staat: ${sterrenLijst(db.profiles)}.` : 'niets, er staan hier nog geen sterren.',
+    komt: `${sterrenLijst(kopie.profiles) || 'geen sterren'}${dagen === null ? '' : `, van ${dagenTekst(dagen).toLowerCase()}`}.`,
+    ja: 'Ja, terugzetten',
+    doe: () => {
+      const oud = db, oudeVorige = vorigeRuw();
+      if (!backupToepassen(data)) {
+        showNotice('Oeps!', 'Dit back-upbestand is beschadigd; er is niets veranderd.');
+        return { melding: '', terug: null };
+      }
+      renderSettings();
+      return { melding, terug: () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); } };
+    },
+  });
 }
 
 
@@ -34537,25 +34603,12 @@ function importData(file) {
       showNotice('Oeps!', 'Kon dit bestand niet lezen. Kies een geldig back-upbestand.');
       return;
     }
-    const hier = profileKeys().map(k => esc(db.profiles[k].name));
-    gevaarVraag({
-      titel: 'Back-up terugzetten?',
-      weg: hier.length ? `wat er nu op dit toestel staat: ${opsomming(hier)}.` : 'niets, er staan hier nog geen sterren.',
-      ja: 'Ja, terugzetten',
-      doe: () => {
-        const oud = db;
-        if (!backupToepassen(data)) {
-          showNotice('Oeps!', 'Dit back-upbestand is beschadigd; er is niets veranderd.');
-          return { melding: '', terug: null };
-        }
-        renderSettings();
-        return { melding: '✓ Back-up geladen', terug: () => { db = oud; cur = null; setKey = null; } };
-      },
-    });
+    vervangVraag({ titel: 'Back-up terugzetten?', data, wanneer: data.backupAt, melding: '✓ Back-up geladen' });
   };
   reader.onerror = () => showNotice('Oeps!', 'Kon dit bestand niet lezen.');
   reader.readAsText(file);
 }
+
 
 
 
@@ -34591,6 +34644,7 @@ function openBackupBlad() {
 
 
   const leeg = !profileKeys().length;
+  const vorige = vorigeStand();
   $('confirm-title').textContent = '💾 ' + sterrenRijNaam();
   $('confirm-body').innerHTML = `<div class="bb-blad">`
     + (oz ? (leeg
@@ -34600,6 +34654,7 @@ function openBackupBlad() {
     + (oz && !leeg ? rij('bb-van', '🔢', 'Van ander toestel', true) : '')
     + (leeg ? '' : rij('bb-maak', '📥', 'Back-up maken' + backupBladStandHtml()))
     + rij('bb-terug', '📤', 'Terugzetten')
+    + (vorige ? rij('bb-vorige', '↩️', `Vorige stand terug<span class="gi-sub">${sterrenLijst(vorige.save.profiles)}</span>`) : '')
     + '</div></div>';
   $('confirm-actions').innerHTML = klaarKnop('bb-dicht');
   $('bb-dicht').onclick = closeConfirmModal;
@@ -34611,6 +34666,10 @@ function openBackupBlad() {
 
 
   $('bb-terug').onclick = () => { closeConfirmModal(); const f = $('set-import-file'); if (f) f.click(); };
+  if (vorige) $('bb-vorige').onclick = () => {
+    sndClick();
+    vervangVraag({ titel: 'Vorige stand terug?', data: vorige.save, wanneer: vorige.op, melding: '✓ Vorige stand staat er weer' });
+  };
   $('confirm-modal').classList.add('open');
   syncBackGuard();
 }
@@ -34974,14 +35033,14 @@ function ozGevonden(data, vanStart) {
   $('oz-dicht').onclick = closeConfirmModal;
   $('oz-ja').onclick = () => {
     closeConfirmModal();
-    const oud = db;
+    const oud = db, oudeVorige = vorigeRuw();
     if (!backupToepassen(data)) { showNotice('Oeps!', 'Deze sterren zijn beschadigd; er is niets veranderd.'); return; }
     if ($('screen-settings').classList.contains('active')) renderSettings();
     renderProfiles();
 
 
 
-    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { db = oud; cur = null; setKey = null; });
+    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); });
     else showToast('✓ Sterren overgezet');
     if (vanStart) confetti(50);
   };
