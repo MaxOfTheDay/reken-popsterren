@@ -244,7 +244,7 @@ function check(ok, label, detail) {
   }
 
   /* ---- tik en tel: het kind telt zelf, en de knoppen wachten erop ---- */
-  const tap = await page.evaluate(() => {
+  const tap = await page.evaluate(async () => {
     const p = P();
     p.settings.repr = 'objects'; p.settings.numerals = true;
     p.countTrack = { stage: 2, rung: 2, streak: 0, seen: 0, acc: 0.6 };
@@ -255,16 +255,30 @@ function check(ok, label, detail) {
     drawCountQuestion(q); renderCountAnswers(q, document.getElementById('answer-area'));
     const rij = () => document.querySelector('#answer-area .count-tiles');
     const voor = rij().classList.contains('wacht');
+    // zonder stem zegt niets dat je moet tellen: na een tijdje wijst er een 👆
+    const hand = () => document.querySelectorAll('#question-text .tap-obj:not(.geteld) .wijs-hand').length;
+    const wijs = { meteen: hand() };
+    await new Promise(r => setTimeout(r, TIKTEL_STIL + 150));
+    wijs.straks = hand();
+    rij().firstElementChild.click();                  // het toetsenbord op een gedempt antwoord
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    wijs.wip = document.querySelectorAll('#question-text .tap-obj.kijk-hier').length;
+    wijs.telt = G.retried || G.lock; wijs.nog = hand();
     window.__spoken = [];
     const objs = [...document.querySelectorAll('#question-text .tap-obj')];
     objs[0].click(); objs[0].click();                 // twee keer op dezelfde: telt één keer
     const naDubbel = window.__spoken.length;
+    wijs.na = document.querySelectorAll('#question-text .wijs-hand').length;
     objs.slice(1).forEach(o => o.click());
-    return { skipped: false, n: q.ans, voor, naDubbel, na: rij().classList.contains('wacht'),
+    return { skipped: false, n: q.ans, voor, wijs, naDubbel, na: rij().classList.contains('wacht'),
       spoken: window.__spoken.slice(), nrs: objs.map(o => o.dataset.nr), getikt: !!q.getikt };
   });
   if (!tap.skipped) {
     check(tap.voor === true, 'tik en tel: de antwoordknoppen wachten tot alles geteld is', JSON.stringify(tap));
+    check(tap.wijs.meteen === 0 && tap.wijs.straks === 1 && tap.wijs.na === 0,
+      'tik en tel: na een stilte wijst een 👆 naar een voorwerp, tot de eerste tik', JSON.stringify(tap.wijs));
+    check(tap.wijs.wip === tap.n && !tap.wijs.telt && tap.wijs.nog === 1,
+      'tik en tel: een gedempt antwoord laat de voorwerpen wippen, en telt niet als antwoord', JSON.stringify(tap.wijs));
     check(tap.naDubbel === 1, 'tik en tel: een tweede tik op hetzelfde voorwerp telt niet', JSON.stringify(tap.spoken));
     check(tap.na === false && tap.getikt, 'tik en tel: na het laatste voorwerp zijn de knoppen tikbaar', JSON.stringify(tap));
     const verwacht = Array.from({ length: tap.n - 1 }, (_, i) => numWordNode(i + 1));
@@ -443,6 +457,8 @@ function check(ok, label, detail) {
     startLevel(P().level);
     await new Promise(r => setTimeout(r, 400));
     const q = G.qs[G.idx];
+    // is het een tik en tel, dan gaan de antwoorden pas open als alles geteld is
+    document.querySelectorAll('#question-text .tap-obj').forEach(o => o.click());
     const fout = [...document.querySelectorAll('#answer-area button')].filter(b => String(b.dataset.v) !== String(q.ans));
     fout[0].click();
     await new Promise(r => setTimeout(r, 200));

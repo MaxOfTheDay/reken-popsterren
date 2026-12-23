@@ -683,6 +683,32 @@ const SPEL_URL = APP_URL.replace('?debug', '');
   check(na.bezit && na.aan, 'kopen doet het gekochte stuk meteen aan', JSON.stringify(na));
   check(na.lade === 'none', 'en daarna is de koop-lade weg', JSON.stringify(na));
 
+  /* ---- 7a2 · Snel weg en terug laat de koop-lade staan ----
+     De lade vertrekt samen met de kleedkamer (dressBarMee) en ruimt zich daarna
+     op. Is ze dan al terug, dan verdween de lade alsnog, met de Koop-knop. */
+  const heen = await page.evaluate(async () => {
+    const kaart = [...document.querySelectorAll('.item-card')].find(k => { const it = item(k.dataset.item); return it && it.price && !P().owned.includes(it.id); });
+    if (!kaart) return { geen: true };
+    kaart.click();
+    const lade = () => getComputedStyle(document.getElementById('dress-bar'));
+    await new Promise(r => setTimeout(r, 150));
+    const voor = lade().display;
+    openTrophies();
+    await new Promise(r => setTimeout(r, 60));
+    openKleedkamerItem(kaart.dataset.item);
+    await new Promise(r => setTimeout(r, MOTION.weg + MOTION.vangnet + 250));
+    const uit = { voor, na: lade().display, vol: lade().opacity, knop: !!document.getElementById('db-buy') };
+    openTrophies();
+    await new Promise(r => setTimeout(r, MOTION.weg + MOTION.vangnet + 250));
+    uit.weg = lade().display;
+    openKleedkamer();
+    return uit;
+  });
+  check(!heen.geen && heen.voor === 'flex' && heen.na === 'flex' && heen.vol === '1' && heen.knop,
+    'snel weg uit de kleedkamer en terug: de koop-lade staat er nog', JSON.stringify(heen));
+  check(heen.weg === 'none', 'en wie echt weggaat, neemt hem mee', JSON.stringify(heen));
+  await page.waitForTimeout(300);
+
   /* ---- 7b · Eén tik doet het aan, en er springt niets ----
      Twee afspraken in één meting, want ze gaan over dezelfde tik.
 

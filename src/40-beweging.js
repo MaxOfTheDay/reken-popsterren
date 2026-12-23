@@ -1587,15 +1587,22 @@ function hubWissel(van, naar) {
    schermen (zie navMee), en show() knipt hem op hetzelfde beeldje uit. Zolang de
    kleedkamer zelf ook meteen weg was viel dat samen; nu hij 140ms vertrekt zou
    de lade als enige wegspringen. Hij doft dus mee, en show() heeft het laatste
-   woord over waar hij daarna staat. */
+   woord over waar hij daarna staat. Is ze intussen al terug in de kleedkamer, dan
+   blijft de lade dus staan: het opruimen van dit vertrek zette hem anders alsnog
+   uit, en dan was er niets meer te kopen. */
 function dressBarMee(van) {
   if (!van || van.id !== 'screen-dress') return;
   const bar = $('dress-bar');
   if (!bar || !bar.animate || motionOff() || !bar.innerHTML) return;
   bar.style.display = 'flex';
-  const op = () => { bar.getAnimations().forEach(a => a.cancel()); bar.style.display = 'none'; };
   const a = bar.animate([{ opacity: 1 }, { opacity: 0 }],
     { duration: MOTION.weg, easing: MOTION.uit, fill: 'forwards' });
+  // alleen de animatie van dít vertrek; een later vertrek ruimt zichzelf op
+  const op = () => {
+    if (a.playState === 'idle') return;
+    a.cancel();
+    if (!$('screen-dress').classList.contains('active')) bar.style.display = 'none';
+  };
   a.onfinish = op;
   setTimeout(op, MOTION.weg + MOTION.vangnet);
 }

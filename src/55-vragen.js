@@ -2058,6 +2058,7 @@ function bindTap(card, q, drawId) {
   knopTik(card, '.tap-obj', b => {
     if (!G || !G.count || drawId !== countDrawId || b.classList.contains('geteld')) return;
     geteld++;
+    card.querySelectorAll('.wijs-hand').forEach(h => h.remove());
     b.classList.add('geteld');
     b.dataset.nr = cijfers ? geteld : '✓';
     sndClick();
@@ -2067,6 +2068,29 @@ function bindTap(card, q, drawId) {
     if (rij) rij.classList.remove('wacht');
     speak(numWord(geteld) + '! Hoeveel zijn het er?', { rate: 0.95 });
   });
+  /* Dat je ze moet aantikken zegt alleen de stem. Zonder stem (geluid uit, of een
+     toestel dat er geen heeft) staan de antwoorden daar gedempt te wachten en
+     weet een kind niet waarop. Dus wijst na TIKTEL_STIL een 👆 naar het eerste
+     voorwerp, en doet een tik op een gedempt antwoord dat meteen (zie
+     renderCountAnswers). Na de eerste tik is het duidelijk en gaat hij weg. */
+  if (!q.getikt) setTimeout(() => {
+    if (G && G.count && drawId === countDrawId && !geteld && !G.lock) wijsTikTel(false);
+  }, TIKTEL_STIL);
+}
+const TIKTEL_STIL = 3500;
+function wijsTikTel(wip) {
+  const nog = [...document.querySelectorAll('#question-text .tap-obj:not(.geteld)')];
+  if (!nog.length) return;
+  if (!document.querySelector('#question-text .wijs-hand')) {
+    const hand = document.createElement('span');
+    hand.className = 'wijs-hand';
+    hand.setAttribute('aria-hidden', 'true');
+    hand.textContent = '👆';
+    nog[0].appendChild(hand);
+  }
+  if (!wip) return;
+  nog.forEach(b => b.classList.remove('kijk-hier'));
+  requestAnimationFrame(() => nog.forEach(b => b.classList.add('kijk-hier')));
 }
 // Elke getekende telvraag krijgt een eigen volgnummer. Vertraagde acties (meetellen,
 // één-erbij/eraf) checken dit: hoort de timer bij een oudere vraag, dan stopt hij.
@@ -2259,7 +2283,13 @@ function telTegelsHTML(q) {
 }
 function renderCountAnswers(q, area) {
   area.innerHTML = telTegelsHTML(q);
-  knopTik(area, '.count-tile', b => submitAnswer(parseInt(b.dataset.v, 10), b));   // zie = Antwoordtik
+  knopTik(area, '.count-tile', b => {   // zie = Antwoordtik
+    // tik en tel, met het toetsenbord: de gedempte antwoorden doen nog niet mee
+    if (b.closest('.wacht')) { wijsTikTel(true); return; }
+    submitAnswer(parseInt(b.dataset.v, 10), b);
+  });
+  // een vinger gaat door de gedempte tegels heen en komt op het vak eronder
+  if (!area._wijst) { area._wijst = true; area.addEventListener('pointerup', () => { if (area.querySelector('.count-tiles.wacht')) wijsTikTel(true); }); }
 }
 // Meetellen: elk object popt op maat op; de getallen worden achter elkaar gezegd.
 function countAlong(objs, n, lead, drawId) {
@@ -2295,6 +2325,10 @@ function replayPrompt() {
      stem zelf de 🔊 terug; zo niet, dan blijft de 🔇 staan. */
   // Een browser zonder spraak: opnieuw proberen heeft geen zin, de uitweg is een andere browser.
   if (!hasSpeech()) { showNotice('🔇 Geen stem', 'Deze browser kan niet voorlezen. Open Rekensterren in Chrome of Safari.'); return; }
+  if (!db.sound) {
+    showNotice('🔇 Geluid staat uit', 'In deze show worden de vragen voorgelezen.', '🔊 Geluid aan', () => { if (!db.sound) toggleSound(); leesVraagOpnieuw(); });
+    return;
+  }
   if (stemStuk) { showNotice('🔇 Geen stem', STEM_STUK_ZIN, '🔊 Probeer opnieuw', () => { stemOpnieuwKiezen(); leesVraagOpnieuw(); }); return; }
   leesVraagOpnieuw();
 }

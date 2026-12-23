@@ -689,6 +689,7 @@ function drawQuestion() {
   /* Een browser zonder spraak (ingebouwde browsers van sommige apps): dan staat
      er meteen een 🔇 en geen 🔊 die bij een tik niets doet. Zie replayPrompt. */
   if (G.count && !hasSpeech()) { stemZegtHet(false); meldFout('stem: geen spraak'); }
+  herhaalKnopZet();
   somVluchtWeg();   // een getal dat nog naar de vorige som vloog, hoort daar niet meer bij
   if (G.count) {
     // de maat van een som uit een vorige show hoort niet bij een telvraag (zie kaartOpMaat)
@@ -806,8 +807,15 @@ function numpadPress(n) {
   if (n !== 'del') { const vak = document.querySelector('#question-text .q-blank'); if (vak) vak.classList.add('tikt'); }
 }
 document.addEventListener('keydown', e => {
-  if (!G || G.lock) return;
-  if (!$('screen-game').classList.contains('active')) return;
+  if (!G || !$('screen-game').classList.contains('active')) return;
+  // na een tweede misser: Enter gaat verder, ook als de focus nergens op staat (zie verderZonderVinger)
+  if (e.key === 'Enter' && !e.repeat && wachtOpVerder() && !$('quit-modal').classList.contains('open')
+    && document.activeElement === document.body) {
+    e.preventDefault();
+    nextStep();
+    return;
+  }
+  if (G.lock) return;
   if (G.mode !== 'typ') return;
   if (e.key >= '0' && e.key <= '9') numpadPress(e.key);
   else if (e.key === 'Backspace') numpadPress('del');
@@ -1381,7 +1389,7 @@ const ONTHUL = 300, VERDER_NA = 600;
    schermlezer stil: de groene knop is zelf het antwoord. Hij gaat weg met de
    knop, als de volgende vraag het antwoordvak opnieuw opbouwt. */
 function toonVerder(doel) {
-  if (!doel) { showToast('👉', nextStep, null, 'teken'); return; }
+  if (!doel) { showToast('👉', nextStep, null, 'teken'); verderZonderVinger($('answer-area')); return; }
   const hand = document.createElement('span');
   hand.className = 'wijs-hand';
   hand.setAttribute('aria-hidden', 'true');
@@ -1398,6 +1406,29 @@ function toonVerder(doel) {
     doel.classList.remove('kijk-hier');
     requestAnimationFrame(() => doel.classList.add('kijk-hier'));
   };
+  verderZonderVinger(doel);
+}
+/* Met het toetsenbord of een schermlezer. Het vel (tap-veil) ligt over alles en
+   vangt elke vinger, dus een click die de knop zélf nog bereikt komt van Enter,
+   spatie of een schermlezer -- en die liep hier vast: de show stond op slot en
+   het vel is geen knop. Zonder goede knop (typen, de getallenlijn) mag het overal
+   in het antwoordvak. Niet verder naar het antwoordvak laten gaan: de volgende
+   vraag staat er dan al, en die zou deze click als antwoord krijgen.
+   Stond de focus op de knop die fout was, dan gaat hij mee naar de goede. */
+let verderWacht = null;   // het wachten van nu: { veeg }, de afhandeling van het vel waar het bij hoort
+function wachtOpVerder() { return !!verderWacht && !!G && G.lock && $('tap-veil').onclick === verderWacht.veeg; }
+function verderZonderVinger(vlak) {
+  const dit = verderWacht = { veeg: $('tap-veil').onclick };
+  const verder = e => {
+    vlak.removeEventListener('click', verder, true);
+    if (verderWacht !== dit || !wachtOpVerder()) return;
+    e.stopPropagation();
+    e.preventDefault();
+    nextStep();
+  };
+  vlak.addEventListener('click', verder, true);
+  const nu = document.activeElement;
+  if (nu && nu !== vlak && nu.matches('#answer-area button:focus-visible') && vlak.matches('button')) vlak.focus({ preventScroll: true });
 }
 /* De pop schrikt: even een rond "oh!"-mondje en grote ogen (zie avatarSVG en
    .oeps in het stijlblad). Dit kwam in de plaats van een grijs nootje van 52px
