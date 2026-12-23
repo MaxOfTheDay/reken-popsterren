@@ -48,6 +48,7 @@
  *   TW toasts                           -> elke toast gaat vanzelf weg, behalve wie op een tik of het volgende antwoord wacht
  *   VS kapotte instellingen             -> een bewerkte back-up laat de app niet bevriezen, de voortgang blijft
  *   VV kapotte voortgang                -> diamanten, sterren en level weer getallen binnen de regels
+ *   PO de poort voor een save van buiten -> wat het spel zelf schreef blijft gelijk; kapot en vijandig loopt niet vast en draait niets
  *   TT lichter op Tot 10                -> de laagste rij wordt kleiner als het niet lukt
  *   DP de pauze van drie getallen       -> loopt na drie shows af, ook voor wie al vastzat
  *   VN een nieuw veld                   -> elk veld van een verse ster krijgt een oude save ook, of staat hier met reden
@@ -2932,6 +2933,149 @@ zaak('VV', () => {
   // een gezonde voortgang blijft precies staan
   p = geval(() => {});
   check(p.diamonds === 77 && p.level === 3 && JSON.stringify(p.stars) === JSON.stringify({ 1: 3, 2: 2 }), 'VV · een gezonde voortgang blijft precies staan');
+});
+
+/* ================= PO · De poort voor een save van buiten =================
+   Eén poort (vormHerstel in 25-kern) voor de opslag, een back-upbestand en een
+   overgezette save. Drie eisen, op kinderen die echt gespeeld hebben:
+     - wat het spel zelf schreef komt er teken voor teken gelijk uit, en elk veld
+       ervan staat in SAVE_VORM (een nieuw veld vergeten? dan valt dit om);
+     - maak één veld kapot, wat het ook is: geen fout, geen eindeloze lus, en
+       haar sterren staan er nog;
+     - een tekst met HTML erin, op welke plek ook, komt niet in de pagina. */
+zaak('PO', () => {
+  const app = laadApp();
+  // de show zonder scherm: alleen wat hij aan het kind verandert
+  app.run(`(() => {
+    for (const f of ['show', 'toonHub', 'applyStage', 'applyVenue', 'bundelAan', 'telNu', 'telStraks', 'flyDiamonds', 'showBalk', 'dance', 'zaalJuicht',
+      'showPraise', 'hideToast', 'stopSpot', 'kaartWiebelt', 'oepsGezicht', 'somVult', 'updateTroDot', 'zegEnDan', 'lijnLand', 'kijkStraks']) globalThis[f] = () => null;
+    renderQuestion = () => {
+      const pl = G.plan[G.idx], p = P();
+      G.qs[G.idx] = G.count ? genCount(p)
+        : pl && pl.type === 'miss' ? (G.missShown++, genMissing(G.inst, G.lvl, p.perf, pl.op))
+        : pl && pl.type === 'chain' ? (G.chainShown++, genChain(G.inst, G.lvl, p.perf))
+        : buildQuestion(p, G.lvl, G);
+    };
+    eersteMisser = () => { G.retried = true; };
+    tweedeMisser = () => { G.errors++; if (G.idx === G.total - 1) laatsteAntwoord(); };
+    globalThis.speelShow = (lvl, kans) => {
+      startLevel(lvl);
+      if (!Number.isFinite(G.total) || G.total > 60) throw new Error('show van ' + G.total + ' vragen');
+      for (let i = 0; i < G.total; i++) {
+        G.idx = i; G.lock = G.retried = false;
+        renderQuestion();
+        G.spot = Math.random() < 0.5 ? 60 : 0;
+        const q = G.qs[i];
+        if (q.ans == null || Number.isNaN(q.ans) || /NaN|undefined/.test(q.tmpl || '')) throw new Error('vraag ' + q.tmpl + ' = ' + q.ans);
+        if (Math.random() > kans) submitAnswer('mis', null);
+        if (Math.random() > kans) submitAnswer('mis', null); else submitAnswer(q.ans, null);
+      }
+      rondShowAf(G.errors < MIS_GRENS);
+    };
+  })()`);
+  const zet = p => { app.db.profiles = { p1: p }; app.zetSpeler('p1'); app.run('setKey = "p1"'); };
+  const kinderen = {
+    rekenen: { shows: 30 },
+    'alle thema\'s': { shows: 40, opts: { ops: ['+', '-', 'x', ':'], max: 100, themas: ['geld', 'klok', 'kalender', 'lijn'] } },
+    'zelf kiezen': { shows: 12, opts: { ops: ['+', '-', 'x'], themas: ['geld'] }, na: p => Object.assign(p.settings,
+      { modus: 'vrij', kies: ['tot20', 'brug20'], kiesGeld: [app.run('LADDERS.geld.pad[0].id')], opsRust: { rekenen: ['+'] }, wennen: 3 }) },
+    tellen: { shows: 25, opts: { track: 'count', perLevel: 5 } },
+    'tellen, zelf kiezen': { shows: 5, opts: { track: 'count', perLevel: 5 }, na: p => Object.assign(p.settings, { modus: 'vrij', kiesFasen: [1, 3, 5] }) },
+  };
+  const gespeeld = {};
+  for (const [naam, k] of Object.entries(kinderen)) {
+    const p = app.defaultProfile('Noor <3', 'dress_roze', k.opts);
+    if (k.na) k.na(p);
+    p.order = 0; p.wens = 'acc_kroon'; p.wensUit = true;
+    zet(p);
+    for (let l = 1; l <= k.shows; l++) app.run(`speelShow(${l}, 0.85)`);
+    app.migrate(p);
+    const voor = JSON.stringify(p);
+    const anders = app.run('vormHerstel')(p);
+    check(!anders && JSON.stringify(p) === voor, `PO · ${naam}: wat het spel zelf schreef blijft teken voor teken gelijk`, JSON.stringify(p).slice(0, 300));
+    gespeeld[naam] = JSON.parse(voor);
+  }
+
+  // elk veld dat het spel schrijft, staat in SAVE_VORM
+  const V = app.run('SAVE_VORM()');
+  const elders = ['name', 'settings', 'stars', 'tourStars', 'diamonds', 'level', 'settings.max', 'settings.mode'];   // eigen herstel in 25-kern
+  const onbekend = new Set();
+  for (const p of Object.values(gespeeld)) {
+    Object.keys(p).forEach(k => { if (!V.ster[k] && !elders.includes(k)) onbekend.add(k); });
+    Object.keys(p.settings).forEach(k => { if (!V.settings[k] && !elders.includes('settings.' + k)) onbekend.add('settings.' + k); });
+  }
+  check(!onbekend.size, 'PO · elk veld in de opslag heeft een soort in SAVE_VORM', [...onbekend].join(', '));
+
+  // alle wegen naar een veld, met één voorbeeld uit een kaartje met vrije sleutels
+  const wegen = (o, pad, uit) => {
+    let eerste = true;
+    for (const k of Object.keys(o)) {
+      if (!eerste && /^(stars|tourStars|weak|learned|gezien)$/.test(pad[pad.length - 1])) break;
+      if (!eerste && Array.isArray(o)) break;
+      eerste = false;
+      uit.push([...pad, k]);
+      if (o[k] && typeof o[k] === 'object') wegen(o[k], [...pad, k], uit);
+    }
+    return uit;
+  };
+  const alles = p => {
+    zet(p);
+    const html = [app.run('overzichtHtml()'), app.run('cijfersBladHtml(P())'), app.run('avatarSVG(P(), 90)'), app.run('wieBladHtml(P())'),
+      ...['rekenen', 'tafels', 'geld'].map(k => app.run(`lastigHtml(P(), '${k}')`))].join('');
+    app.run('checkTrophies(P()); markWorldSeen(P(), 0)');
+    app.run('speelShow(10, 0.6)');
+    return html;
+  };
+  const kapot = [null, undefined, 'x', -1, 1e308, true, {}, [null], 'constructor'];
+  const mis = [], kwijt = [], gedaan = new Set();
+  const nieuw = (p, weg) => {
+    const s = weg.join('.') + (p.settings.track === 'count' ? ' tel' : '');
+    return !gedaan.has(s) && gedaan.add(s);
+  };
+  let n = 0;
+  for (const [naam, basis] of Object.entries(gespeeld)) {
+    const sterren = Object.keys(basis.stars).length;
+    // wat een ander kind ook al heeft, met dezelfde vorm, hoeft niet nog eens
+    for (const weg of wegen(basis, [], []).filter(w => nieuw(basis, w))) for (const v of kapot) {
+      const p = kopie(basis);
+      let o = p;
+      weg.slice(0, -1).forEach(k => { o = o[k]; });
+      if (v === undefined) delete o[weg[weg.length - 1]]; else o[weg[weg.length - 1]] = v;
+      const hoe = `${naam}: ${weg.join('.')} = ${v === undefined ? 'weg' : JSON.stringify(v)}`;
+      n++;
+      try {
+        app.migrate(p);
+        if (weg[0] !== 'stars' && Object.keys(p.stars).length !== sterren) kwijt.push(hoe);
+        const eens = JSON.stringify(p);
+        app.migrate(p);
+        if (JSON.stringify(p) !== eens) mis.push(hoe + ' -> de tweede keer nog anders');
+        alles(p);
+      } catch (e) { mis.push(hoe + ' -> ' + e.message.slice(0, 80)); }
+    }
+  }
+  check(!mis.length, `PO · één kapot veld (${n} manieren): elk scherm en een show doen het nog`, mis.length + ': ' + mis.slice(0, 12).join(' | '));
+  check(!kwijt.length, 'PO · en haar sterren staan er nog', kwijt.slice(0, 6).join(' | '));
+
+  // tekst die HTML wil worden: als waarde, als sleutel, en als sleutel van de ster zelf
+  const KWAAD = '1 + 1 <img src=x onerror=alert(1)>" onclick="x';
+  const lek = [];
+  for (const [naam, basis] of Object.entries(gespeeld)) for (const weg of wegen(basis, [], [])) for (const alsSleutel of [false, true]) {
+    const p = kopie(basis);
+    let o = p;
+    weg.slice(0, -1).forEach(k => { o = o[k]; });
+    const k = weg[weg.length - 1];
+    if (alsSleutel) { if (Array.isArray(o)) continue; o[KWAAD] = o[k]; } else o[k] = KWAAD;
+    try {
+      app.migrate(p);
+      if (JSON.stringify({ ...p, name: '' }).includes('<img')) lek.push(`${naam}: ${weg.join('.')} blijft in de save staan`);
+      if (/<img src=x|" onclick="x/.test(alles(p))) lek.push(`${naam}: ${weg.join('.')}${alsSleutel ? ' (sleutel)' : ''}`);
+    } catch (e) { lek.push(weg.join('.') + ' -> ' + e.message); }
+  }
+  check(!lek.length, 'PO · een tekst met HTML komt nergens in de pagina', lek.slice(0, 8).join(' | '));
+  const save = { sound: true, schemaV: 2, profiles: { ['p1" onclick="x']: kopie(gespeeld.rekenen), p2: kopie(gespeeld.tellen) } };
+  app.run('saveHerstel')(save);
+  check(Object.keys(save.profiles).sort().join() === 'p1,p2' && Object.keys(save.profiles.p1.stars).length === 30,
+    'PO · een ster onder een vreemde sleutel verhuist naar een vrije, met haar sterren', Object.keys(save.profiles).join());
 });
 
 /* ================= VN · Een nieuw veld in de opslag =================

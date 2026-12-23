@@ -154,16 +154,16 @@ const FIXTURES = {
 
   // 11 · Een profiel zonder de velden waar migrate() wél op rekent (hier: geen
   //      equipped). Zo'n bestand heeft de app nooit geschreven; het kan alleen uit
-  //      een met de hand bewerkte back-up komen. Wat hier vastligt is niet dat het
-  //      werkt, maar dat er niets verloren gaat: het onleesbare bestand blijft
-  //      apart bewaard onder LS_KEY + '.broken'. Zie de zaak in saves.test.js.
+  //      een met de hand bewerkte back-up komen. Ze houdt haar sterren, en het
+  //      bestand zoals het was blijft apart bewaard onder LS_KEY + '.broken'.
+  //      Zie zaak J in saves.test.js.
   zonderKernvelden: () => ({
     [LS_KEY]: JSON.stringify({
       profiles: { p1: { name: 'Tess', level: 3, stars: sterren(1, 2, 2) } },
     }),
   }),
 
-  // 12 · Twee sterren, waarvan er één stuk is zoals in 11. De andere hoort
+  // 12 · Twee sterren, waarvan er van één niets over is. De andere hoort
   //      gewoon te blijven spelen; alleen de kapotte gaat opzij, en het hele
   //      bestand blijft ongeschonden bewaard onder LS_KEY + '.broken'.
   eenKapotteSter: () => ({
@@ -171,7 +171,7 @@ const FIXTURES = {
       sound: true, haptics: true, schemaV: 2,
       profiles: {
         p1: oudProfiel('Lina', { level: 9, diamonds: 50, order: 0, stars: sterren(1, 8, 3) }),
-        p2: { name: 'Tess', level: 3, stars: sterren(1, 2, 2) },
+        p2: null,
       },
     }),
   }),

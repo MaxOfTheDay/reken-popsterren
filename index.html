@@ -16698,7 +16698,178 @@ function voortgangHerstel(p) {
   const l = Number(p.level);
   p.level = Number.isFinite(l) ? Math.max(1, Math.floor(l)) : 1;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const TEKST_MAX = 400;
+function tekstOk(t) { return typeof t === 'string' && t.length <= TEKST_MAX && !/[<>&"'`]/.test(t) && !(t in {}); }
+function isKaart(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function schoonVeld(o, naamMag) {
+  let weg = false;
+  for (const k of Object.keys(o)) {
+    if (naamMag && k === 'name') continue;
+    const v = o[k];
+    if ((!Array.isArray(o) && !tekstOk(k)) || (typeof v === 'string' && !tekstOk(v))) {
+      if (Array.isArray(o)) o[k] = null; else delete o[k];
+      weg = true;
+    } else if (v && typeof v === 'object' && schoonVeld(v)) weg = true;
+  }
+  return weg;
+}
+
+
+
+function getalVan(lo, hi) {
+  return v => {
+    const n = typeof v === 'string' && v.trim() ? Number(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : undefined;
+  };
+}
+const heelVan = (lo, hi) => { const g = getalVan(lo, hi); return v => { const n = g(v); return n === undefined ? n : Math.round(n); }; };
+const VEEL = 1e9;
+const isTeller = heelVan(0, VEEL), isDeel = getalVan(0, 1);
+const isTekst = v => typeof v === 'string' ? v : undefined;
+const isTekstOfNiets = v => v === null ? null : isTekst(v);
+const isJaNee = v => typeof v === 'boolean' ? v : undefined;
+const eenVan = (...mag) => v => mag.includes(v) ? v : undefined;
+const lijstVan = soort => v => {
+  if (!Array.isArray(v)) return undefined;
+  const heel = v.map(soort).filter(x => x !== undefined);
+  return heel.length === v.length && heel.every((x, i) => x === v[i]) ? v : heel;
+};
+
+const kaartVan = (velden, eis) => v => {
+  if (!isKaart(v)) return undefined;
+  vormZet(v, velden);
+  return (eis || []).every(k => v[k] !== undefined) ? v : undefined;
+};
+
+const perSleutel = soort => v => {
+  if (!isKaart(v)) return undefined;
+  vormZet(v, Object.fromEntries(Object.keys(v).map(k => [k, soort])));
+  return v;
+};
+
+const metBegin = (soort, begin) => v => { const o = soort(v); return o && Object.assign(o, { ...begin, ...o }); };
+
+
+function vormZet(o, velden) {
+  let anders = false;
+  for (const [k, soort] of Object.entries(velden)) {
+    if (!Object.prototype.hasOwnProperty.call(o, k) || o[k] === undefined) continue;
+    const voor = JSON.stringify(o[k]), na = soort(o[k]);
+    if (na === undefined) delete o[k]; else o[k] = na;
+    if (na === undefined || JSON.stringify(na) !== voor) anders = true;
+  }
+  return anders;
+}
+const isRijStand = kaartVan({ rij: isTekstOfNiets, shows: isTeller, goed: isTeller, vragen: isTeller, reeks: lijstVan(heelVan(0, 1)), klaar: lijstVan(isTekst) });
+let saveVorm = null;
+function SAVE_VORM() {
+  if (saveVorm) return saveVorm;
+  const som = extra => kaartVan({ ans: getalVan(-VEEL, VEEL), op: isTekst, ...extra }, ['ans', ...Object.keys(extra)]);
+  const L = Object.values(LADDERS);
+  const teksten = lijstVan(isTekst);
+  saveVorm = {
+    ster: {
+      base: isTekst, order: heelVan(-VEEL, VEEL), freebies: isTeller, startHair: isTekst, startDress: isTekst,
+      owned: teksten, trophies: teksten, readyTrophies: teksten, worldsSeen: teksten, wens: isTekst, wensUit: isJaNee,
+      equipped: perSleutel(isTekstOfNiets),
+      goldHits: isTeller, encores: isTeller, beter: isTeller, grensDrie: isTeller, perf: isDeel,
+      recent: lijstVan(heelVan(0, 3)),
+      weak: perSleutel(som({ w: heelVan(0, 6) })),
+      learned: perSleutel(som({ iv: isTeller, due: isTeller })),
+      opTrack: perSleutel(metBegin(kaartVan({ n: isTeller, acc: isDeel, fast: isDeel, paused: isJaNee,
+        unlockStap: v => v === null ? null : isTeller(v), unlockRound: v => v === null ? null : isTeller(v) }), { n: 0, acc: 0.5 })),
+      missRamp: metBegin(kaartVan({ rung: heelVan(1, 2), hot: isTeller }), { rung: 1, hot: 0 }),
+      chainTrack: metBegin(kaartVan({ seen: isTeller, acc: isDeel, paused: isJaNee, rung: heelVan(1, 2), hot: isTeller, rust: isTeller }),
+        { seen: 0, acc: 0.5, rung: 1, hot: 0 }),
+      countTrack: metBegin(kaartVan({ stage: heelVan(1, 99), rung: isTeller, streak: isTeller, seen: isTeller, acc: isDeel, plafond: isTeller }),
+        { stage: 1, seen: 0, acc: 0.5 }),
+      stats: metBegin(kaartVan({ correct: isTeller, wrong: isTeller,
+        thema: perSleutel(v => { const l = lijstVan(isTeller)(v); return l && l.length === 2 ? l : undefined; }) }), { correct: 0, wrong: 0 }),
+      leer: metBegin(kaartVan({ brug: isTeller, zoek: isTeller, drie: isTeller, cijfers: isTeller, telsom: isTeller }), { brug: 0, zoek: 0, drie: 0 }),
+      gezien: perSleutel(isTeller),
+      stap: kaartVan({ id: isTekst, n: isTeller, meer: isTeller }, ['id', 'n']),
+      pad: v => v === null ? null : isRijStand(v),
+      ...Object.fromEntries(L.map(l => [l.stand, isRijStand])),
+    },
+
+    settings: {
+      ops: teksten, themas: teksten, tables: lijstVan(heelVan(1, 10)), perLevel: heelVan(1, 50),
+      missNum: isJaNee, chain3: isJaNee, numerals: isJaNee, memory: isJaNee,
+      track: eenVan('math', 'count'), repr: eenVan('objects', 'dots'), modus: isTekst,
+      stage: heelVan(1, 99), stageMax: heelVan(1, 99), fasesBekend: heelVan(1, 99), qmax: heelVan(3, 20), startStap: isTeller,
+      wennen: heelVan(0, 99), grensTipBasis: isTeller,
+      padVanaf: isTekstOfNiets, padTot: isTekstOfNiets,
+      kies: teksten, kiesFasen: lijstVan(heelVan(1, 99)), opsRust: perSleutel(teksten),
+      ...Object.fromEntries(L.map(l => [l.lijn, kaartVan({ vanaf: isTekstOfNiets, tot: isTekstOfNiets })])),
+      ...Object.fromEntries(L.filter(l => l.kies).map(l => [l.kies, teksten])),
+    },
+  };
+  return saveVorm;
+}
+function vormHerstel(p) {
+  const V = SAVE_VORM();
+  let anders = schoonVeld(p, true);
+  if (vormZet(p, V.ster)) anders = true;
+  if (p.settings != null && !isKaart(p.settings)) { delete p.settings; anders = true; }
+  if (p.settings && vormZet(p.settings, V.settings)) anders = true;
+  if (typeof p.name !== 'string') { p.name = 'Ster'; anders = true; }
+
+  if (!p.equipped) { p.equipped = defaultProfile(p.name, 'dress_roze').equipped; anders = true; }
+  if (!p.owned) {
+    p.owned = [...new Set(defaultProfile(p.name, 'dress_roze').owned.concat(Object.values(p.equipped).filter(Boolean)))];
+    anders = true;
+  }
+  return anders;
+}
+
+
+
+
+
+function saveHerstel(save, opzij) {
+  const ps = save.profiles;
+  let anders = false;
+  if (save.backupAt != null && typeof save.backupAt !== 'string') { delete save.backupAt; anders = true; }
+  for (const k of Object.keys(ps)) {
+    let hier = k;
+    try {
+      if (!isKaart(ps[k])) throw new Error('geen ster');
+      if (!/^[\w-]{1,40}$/.test(k) || k in {}) {
+        const p = ps[k];
+        delete ps[k];
+        hier = vrijeSleutel(ps);
+        ps[hier] = p;
+        anders = true;
+      }
+      if (migrate(ps[hier])) anders = true;
+    } catch (e) {
+      if (!opzij) throw e;
+      opzij(hier, e);
+      delete ps[hier];
+    }
+  }
+  return anders;
+}
 function migrate(p) {
+  const hersteld = vormHerstel(p);
   voortgangHerstel(p);
   if (!p.trophies) p.trophies = [];
 
@@ -16897,7 +17068,7 @@ function migrate(p) {
   if (p.freebies == null) p.freebies = 5 + (p.owned && p.owned.includes('dress_geel') ? 1 : 0);
 
 
-  if (!BASES[p.base]) p.base = DEFAULT_BASE;
+  if (!Object.keys(BASES).includes(p.base)) p.base = DEFAULT_BASE;
   if (!('instrument' in p.equipped)) p.equipped.instrument = null;
 
   if (!('shoes' in p.equipped)) {
@@ -16923,6 +17094,7 @@ function migrate(p) {
 
   if (p.owned) p.owned = p.owned.filter(id => id !== 'acc_tovenaarshoed');
   if (p.equipped && p.equipped.acc === 'acc_tovenaarshoed') p.equipped.acc = null;
+  return hersteld;
 }
 
 
@@ -16959,7 +17131,8 @@ function assignProfileOrder() {
 
 
 
-function nextProfileKey() { for (let i = 1; ; i++) if (!db.profiles['p' + i]) return 'p' + i; }
+function vrijeSleutel(ps) { for (let i = 1; ; i++) if (!ps['p' + i]) return 'p' + i; }
+function nextProfileKey() { return vrijeSleutel(db.profiles); }
 
 
 
@@ -17007,10 +17180,7 @@ function load() {
 
 
       const opzij = [];
-      for (const k of Object.keys(db.profiles)) {
-        try { migrate(db.profiles[k]); }
-        catch (e) { opzij.push(k); delete db.profiles[k]; }
-      }
+      const hersteld = saveHerstel(db, k => opzij.push(k));
       normalizeProfiles();
       if (opzij.length) {
 
@@ -17019,6 +17189,8 @@ function load() {
         try { localStorage.setItem(LS_KEY + '.broken', raw); } catch (e2) { }
         return;
       }
+
+      if (hersteld) { try { localStorage.setItem(LS_KEY + '.broken', raw); } catch (e2) { } }
       save();
       return;
     }
@@ -33114,7 +33286,7 @@ function lastigHtml(p, k) {
     .map(([tmpl, e]) => somTekst(tmpl, e.ans, true));
   if (!sommen.length) return '';
   const zicht = sommen.length > 3 ? 2 : sommen.length;
-  return `<div class="vg-lastig"><span>Lastig</span>${sommen.map((t, i) => `<span class="practice-chip${i >= zicht ? ' verborgen' : ''}">${t}</span>`).join('')}${
+  return `<div class="vg-lastig"><span>Lastig</span>${sommen.map((t, i) => `<span class="practice-chip${i >= zicht ? ' verborgen' : ''}">${esc(t)}</span>`).join('')}${
     sommen.length > zicht ? `<button class="practice-chip lastig-meer" type="button" aria-label="Alle lastige sommen">+${sommen.length - zicht}</button>` : ''}</div>`;
 }
 
@@ -34650,7 +34822,7 @@ function backupToepassen(data) {
   const next = data;
   if (typeof next.sound !== 'boolean') next.sound = true;
   if (typeof next.haptics !== 'boolean') next.haptics = true;
-  try { Object.values(next.profiles).forEach(migrate); }
+  try { saveHerstel(next); }
   catch (e) { return false; }
   const oud = db;
   db = next;
@@ -34700,7 +34872,7 @@ function vervangVraag({ titel, data, wanneer, melding }) {
   let kopie;
   try {
     kopie = JSON.parse(JSON.stringify(data));
-    Object.values(kopie.profiles).forEach(migrate);
+    saveHerstel(kopie);
   } catch (e) {
     showNotice('Oeps!', 'Dit back-upbestand is beschadigd; er is niets veranderd.');
     return;
@@ -35150,7 +35322,7 @@ function ozGevonden(data, vanStart) {
   let kopie;
   try {
     kopie = JSON.parse(JSON.stringify(data));
-    Object.values(kopie.profiles).forEach(migrate);
+    saveHerstel(kopie);
   } catch (e) {
     $('oz-onder').innerHTML = '<div class="oz-fout">Deze sterren konden niet gelezen worden</div>';
     return;
