@@ -34294,15 +34294,20 @@ function bindWie(p) {
       doe: () => {
 
 
-
-
-
         const dress = p.startDress || p.equipped.dress || 'dress_roze';
 
 
         const opts = { ...p.settings, hair: p.startHair || 'hair_blond', base: p.base };
         const key = setKey;
-        db.profiles[key] = defaultProfile(p.name, dress, opts);
+        const nieuw = db.profiles[key] = defaultProfile(p.name, dress, opts);
+
+
+
+
+
+        Object.assign(nieuw.settings, JSON.parse(JSON.stringify(p.settings)));
+        delete nieuw.settings.wennen;
+        delete nieuw.settings.grensTipBasis;
         db.profiles[key].order = p.order;
         save(); renderSettings();
 

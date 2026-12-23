@@ -473,6 +473,8 @@ function check(ok, label, detail) {
       p.stars[1] = 3; p.stars[2] = 2; p.level = 3; p.diamonds = 99;
       p.owned.push('dress_disco');
       p.settings.max = 100; p.settings.mode = 'typ';
+      Object.assign(p.settings, { modus: 'vrij', kies: ['zoek'], kiesFasen: [2, 5], padVanaf: 'zoek', padTot: 'brug20',
+        kiesGeld: [], memory: false, laterErbij: { a: 1 }, wennen: 3, grensTipBasis: 9 });
       p.stats.correct = 40; p.stats.wrong = 5;
       save();
     });
@@ -518,6 +520,18 @@ function check(ok, label, detail) {
     check(r.naam === 'Anna' && r.order === 0, 'maar het kind zelf blijft, op haar eigen plek', JSON.stringify(r));
     check(r.max === 100 && r.mode === 'typ',
       'en haar oefeninstellingen blijven staan -- precies wat de vraag belooft', JSON.stringify(r));
+    // élke instelling, ook een die defaultProfile niet kent; alleen wat voortgang is begint opnieuw
+    r = await page.evaluate(() => {
+      const s = db.profiles.p1.settings;
+      return { ...s };
+    });
+    check(r.modus === 'vrij' && String(r.kies) === 'zoek' && String(r.kiesFasen) === '2,5' && r.padVanaf === 'zoek' && r.padTot === 'brug20'
+      && Array.isArray(r.kiesGeld) && r.memory === false && r.laterErbij && r.laterErbij.a === 1,
+      'elke instelling blijft: Zelf kiezen, de lijnen vanaf en tot, en wat er later bij komt', JSON.stringify(r));
+    check(!('wennen' in r) && !('grensTipBasis' in r), 'wennen en de vorige tip zijn voortgang en beginnen opnieuw', JSON.stringify(r));
+    r = await page.evaluate(() => ({
+      buur: { sterren: Object.keys(db.profiles.p2.stars).length, naam: db.profiles.p2.name },
+    }));
     check(r.buur.sterren === 0 && r.buur.naam === 'Bas', 'de andere ster is niet aangeraakt', JSON.stringify(r.buur));
     // en een vergissing is nog even terug te draaien, vanuit de melding onderaan
     r = await page.evaluate(() => {
