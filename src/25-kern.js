@@ -1084,8 +1084,8 @@ function vormHerstel(p) {
   return anders;
 }
 /* Alle sterren van een save (de opslag, een bestand, een overgezette save) door
-   de poort. De sleutels ook: die komen in de pagina te staan, en het spel maakt
-   alleen p1, p2, ... Een ster onder een andere sleutel verhuist naar een vrije.
+   de poort. De sleutels ook, want die komen in de pagina te staan: een ster onder
+   een sleutel met meer dan letters en cijfers verhuist naar een vrije (p1, p2, ...).
    opzij(k, e) krijgt een ster waar toch niets van te maken is; zonder opzij
    gooit hij. Geeft true als er iets hersteld is. */
 function saveHerstel(save, opzij) {
@@ -1096,7 +1096,7 @@ function saveHerstel(save, opzij) {
     let hier = k;
     try {
       if (!isKaart(ps[k])) throw new Error('geen ster');
-      if (!/^p\d{1,6}$/.test(k)) {
+      if (!/^[\w-]{1,40}$/.test(k) || k in {}) {
         const p = ps[k];
         delete ps[k];
         hier = vrijeSleutel(ps);

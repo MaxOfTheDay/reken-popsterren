@@ -16852,7 +16852,7 @@ function saveHerstel(save, opzij) {
     let hier = k;
     try {
       if (!isKaart(ps[k])) throw new Error('geen ster');
-      if (!/^p\d{1,6}$/.test(k)) {
+      if (!/^[\w-]{1,40}$/.test(k) || k in {}) {
         const p = ps[k];
         delete ps[k];
         hier = vrijeSleutel(ps);
