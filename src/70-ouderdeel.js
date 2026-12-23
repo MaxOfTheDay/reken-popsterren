@@ -2529,6 +2529,20 @@ function backupVormOk(data) {
     && Object.values(profs).every(okShape)
     && (Object.keys(profs).length > 0 || typeof data.sound === 'boolean');
 }
+/* Alle sterren gaan zo vervangen worden, dus er is straks geen ster gekozen. In
+   het ouderdeel is dat gewoon. Maar een ophaallink kan ook binnenkomen terwijl
+   de kaart, een show of de kleedkamer openstaat, en "↶ Terug" staat er nog als
+   er al iemand speelt: die schermen lezen P() bij elke tik, en dan deed niets het
+   nog, ook Stoppen niet, tot een herstart. Dus eerst terug naar de sterrenkeuze,
+   zoals quitGame: G en M op null meldt elke geplande volgende vraag af. */
+function sterLos() {
+  if ($('screen-settings').classList.contains('active')) { cur = null; return; }
+  modalDicht('quit-modal');
+  stopSpot();
+  cancelSpeech();
+  G = M = null;
+  goProfiles();
+}
 /* Een gekeurde save in de plaats van de huidige zetten. false = niets veranderd.
    Eerst in een lokale kopie bijwerken en pas daarna de echte db vervangen:
    migrate() kan op een beschadigd profiel gooien, en dat gebeurde hiervoor ná
@@ -2540,9 +2554,9 @@ function backupToepassen(data) {
   try { saveHerstel(next); }
   catch (e) { return false; }
   const oud = db;
+  sterLos();             // vóór de wissel: opruimen gaat nog over de oude ster
   db = next;             // normalizeProfiles leest de globale db
   normalizeProfiles();
-  cur = null;
   setKey = null;         // naar het overzicht: daar staan alle teruggezette sterren
   save();
   // pas ná save(): is de opslag bijna vol, dan gaan de nieuwe sterren voor
@@ -2605,7 +2619,7 @@ function vervangVraag({ titel, data, wanneer, melding }) {
         return { melding: '', terug: null };
       }
       renderSettings();
-      return { melding, terug: () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); } };
+      return { melding, terug: () => { sterLos(); db = oud; setKey = null; vorigeZet(oudeVorige); } };
     },
   });
 }
@@ -3061,7 +3075,7 @@ function ozGevonden(data, vanStart) {
     // Vervangen gooit weg wat er stond, dus net als bij elke ander verlies een
     // melding met Terug (zie meldMetTerug). Het blad zelf blijft zijn eigen vorm:
     // het is geen vraag maar een voorbeeld van wat er komt.
-    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); });
+    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { sterLos(); db = oud; setKey = null; vorigeZet(oudeVorige); });
     else showToast('✓ Sterren overgezet');
     if (vanStart) confetti(50);
   };

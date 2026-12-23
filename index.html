@@ -34818,6 +34818,20 @@ function backupVormOk(data) {
 
 
 
+
+
+function sterLos() {
+  if ($('screen-settings').classList.contains('active')) { cur = null; return; }
+  modalDicht('quit-modal');
+  stopSpot();
+  cancelSpeech();
+  G = M = null;
+  goProfiles();
+}
+
+
+
+
 function backupToepassen(data) {
   const next = data;
   if (typeof next.sound !== 'boolean') next.sound = true;
@@ -34825,9 +34839,9 @@ function backupToepassen(data) {
   try { saveHerstel(next); }
   catch (e) { return false; }
   const oud = db;
+  sterLos();
   db = next;
   normalizeProfiles();
-  cur = null;
   setKey = null;
   save();
 
@@ -34890,7 +34904,7 @@ function vervangVraag({ titel, data, wanneer, melding }) {
         return { melding: '', terug: null };
       }
       renderSettings();
-      return { melding, terug: () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); } };
+      return { melding, terug: () => { sterLos(); db = oud; setKey = null; vorigeZet(oudeVorige); } };
     },
   });
 }
@@ -35346,7 +35360,7 @@ function ozGevonden(data, vanStart) {
 
 
 
-    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { db = oud; cur = null; setKey = null; vorigeZet(oudeVorige); });
+    if (hier.length) meldMetTerug('✓ Sterren overgezet', () => { sterLos(); db = oud; setKey = null; vorigeZet(oudeVorige); });
     else showToast('✓ Sterren overgezet');
     if (vanStart) confetti(50);
   };

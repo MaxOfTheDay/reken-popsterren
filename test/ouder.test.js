@@ -1753,6 +1753,36 @@ function check(ok, label, detail) {
     await e.page.waitForTimeout(400);
     r = await e.page.evaluate(() => document.getElementById('confirm-title').textContent);
     check(/Sterren gevonden/.test(r), 'T · Plakken vindt de code in de gedeelde tekst', r);
+    // Een link die binnenkomt terwijl er iemand speelt: na het vervangen is er geen
+    // ster gekozen, en dan hoort de sterrenkeuze er te staan -- niet een show waarin
+    // geen tik meer iets doet. En "↶ Terug" terwijl er alweer iemand speelt ook.
+    const actief = page => page.evaluate(() => ({ scherm: document.querySelector('.screen.active').id, cur, show: !!G, stop: document.getElementById('quit-modal').classList.contains('open'), namen: profileKeys().map(k => db.profiles[k].name).join() }));
+    for (const [waar, ga] of [['de kaart', () => {}], ['een show', () => { startLevel(1); submitAnswer(G.qs[0].ans, null); }],
+      ['Show stoppen?', () => { startLevel(1); submitAnswer(G.qs[0].ans, null); askQuit(); }], ['memory', () => startMemory()], ['de kleedkamer', () => openKleedkamer()]]) {
+      const f = await fresh(['Dora']);
+      const fouten = pageErrors.length, code = String(++nr);
+      codes.set(code, { save: neergelegd });
+      await f.ctx.route(ADRES + '**', ontvanger);
+      await f.page.goto(APP_URL + '&overzet');
+      await f.page.waitForFunction(() => typeof db === 'object' && !!db.profiles.p1);
+      await f.page.evaluate(() => selectProfile('p1'));
+      await f.page.waitForTimeout(300);
+      await f.page.evaluate(ga);
+      await f.page.evaluate(c => { location.hash = 'ophalen=' + c; }, code);
+      await f.page.waitForSelector('#oz-ja', { timeout: 6000 });
+      await f.page.evaluate(() => document.getElementById('oz-ja').click());
+      await f.page.waitForTimeout(1600);   // vast: de volgende vraag van de oude show had nu moeten komen
+      let s = await actief(f.page);
+      check(s.scherm === 'screen-profile' && s.cur === null && !s.show && !s.stop && s.namen === 'Anna,Bas' && pageErrors.length === fouten,
+        `T · overgezet tijdens ${waar}: je staat op de sterrenkeuze`, JSON.stringify(s) + pageErrors.slice(fouten).join());
+      if (waar === 'een show') {
+        await f.page.evaluate(() => { selectProfile('p1'); document.querySelector('#toast .toast-terug').click(); });
+        await f.page.waitForTimeout(400);
+        s = await actief(f.page);
+        check(s.scherm === 'screen-profile' && s.namen === 'Dora' && pageErrors.length === fouten, 'T · ↶ Terug terwijl er al iemand speelt: ook de sterrenkeuze', JSON.stringify(s));
+      }
+      await f.ctx.close();
+    }
     // Eén stap tegelijk: geen balk en geen "Gekopieerd". Kan het toestel delen,
     // dan opent het deelvenster meteen, en na het delen staat er stap 2.
     await a.page.evaluate(() => closeConfirmModal());
