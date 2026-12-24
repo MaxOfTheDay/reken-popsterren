@@ -75,6 +75,7 @@ function startLevel(lvl, eigenOvergang) {
         klaarBijStart: (p.readyTrophies || []).slice(),
         missShown: 0, chainShown: 0, missDirty: false, chainDirty: false, countGood: 0, countSeen: 0,
         nieuwRij: nieuwTeTonen[cur] || null,   // wat er nieuw is sinds de vorige show (zie vraagIsNieuw)
+        typ: count ? [] : themasAan(s).filter(k => typKlaar(p, k)),   // deze thema's eindigen met typen
         vlot: [],        // per vraag: vlug geantwoord? -- zie rijVlot
         uitslag: [] };   // per vraag: 'goed' | 'hint' | 'mis' -- zie showBalk
   // De kop zegt hetzelfde als de kaart: welke wereld, en de hoeveelste show erin.
@@ -170,6 +171,10 @@ function bundelAan() {
     { duration: BUNDEL_AAN.duur, delay: BUNDEL_AAN.na + BUNDEL_AAN.duur, easing: MOTION.uit, fill: 'backwards' }));
 }
 
+/* De laatste vragen van de show typen (zie typKlaar). De gouden vraag niet: wie
+   die mist, mist soms de prijs van de wereld, en dat hoort aan dezelfde sommen te
+   hangen als de rest. Een som die terugkomt ook niet, die is een tweede kans. */
+const eindTypen = q => G.idx >= G.total - TYP_EIND && !q.gold && G.typ.includes((G.themaPlan || [])[G.idx]);
 function renderQuestion() {
   const p = P();
   const s = p.settings;
@@ -193,7 +198,7 @@ function renderQuestion() {
   const q = G.qs[G.idx];
   // een vraag die je niet kunt typen (€1,70: geen komma op het cijferblok) is altijd kiezen,
   // en een vraag met een plaatje ook (zie PLAATJE)
-  G.mode = G.count ? 'count' : q.tik ? 'tik' : q.kiezen || PLAATJE.includes(q.kind) ? 'kies' : (s.mode === 'mix' ? pick(['kies', 'typ']) : s.mode);
+  G.mode = G.count ? 'count' : q.tik ? 'tik' : q.kiezen || PLAATJE.includes(q.kind) ? 'kies' : (s.mode === 'mix' ? pick(['kies', 'typ']) : eindTypen(q) ? 'typ' : s.mode);
   G.input = '';
   G.lock = false;
   G.retried = false;
@@ -293,7 +298,7 @@ const naastElkaar = () => getComputedStyle($('answer-area').parentNode).flexDire
    eigen maat (kaartOpMaat, antwoordOpMaat); alleen de telmodus meet daar hier.
    Schuiven zaak E kijkt het na, voor elk thema en elke telfase. */
 // kan er in deze show een cijferblok komen? alleen bij een som (rekenen of tafels)
-const kanTypen = s => s.mode !== 'kies' && themasAan(s).some(k => !PLAATJE.includes(k));
+const kanTypen = s => (s.mode !== 'kies' || G.typ.length > 0) && themasAan(s).some(k => !PLAATJE.includes(k));
 // hoger dan dit wordt een knop een plank; een klokje erin blijft dan nog op zijn knop
 const KNOP_MAX = 150;
 function vakVullen(area) {
@@ -680,7 +685,12 @@ function drawQuestion() {
   const q = G.qs[G.idx];
   $('question-card').classList.toggle('golden', !!q.gold);
   $('question-card').classList.toggle('nieuw', !!q.nieuw);
-  $('question-card').classList.toggle('zonder-tijd', !!G.count);   // telmodus: geen spotlight-balk
+  /* Geen spotlight-balk in de telmodus, en niet bij het nieuwe van haar rij: een balk
+     die leegloopt vraagt om haast, net als ze rustig moet nadenken. De +1 💎 is er
+     dan altijd (G.spotStil), en de klok loopt stil door: rijVlot en fastEnough
+     willen nog weten of het vlug ging. */
+  G.spotStil = !G.count && !!G.themaPlan && nogNieuw(P(), q, G.themaPlan[G.idx]);
+  $('question-card').classList.toggle('zonder-tijd', !!G.count || G.spotStil);
   // telmodus is lees-vrij: geen tekstbanner maar een emoji-signaal (de gesproken
   // "Gouden vraag!"-aankondiging zit in de vraag-prompt, zie renderQuestion)
   // Overal hetzelfde, lees-vrije gouden-vraag-signaal (emoji voorop, ook in de rekenmodus).
@@ -1131,7 +1141,8 @@ function antwoordGoed(q, p, btnEl) {
   // van een al geleerde som verder vooruit (zie toLearned/bumpLearned)
   if (firstTry && !q.terug) { decWeak(p, q); bumpLearned(p, q); }
   let gain = 2;
-  if (firstTry && G.spot > 0) gain += 1;       // spotlight-bonus enkel bij directe treffer
+  const spot = G.spot > 0 || G.spotStil;
+  if (firstTry && spot) gain += 1;       // spotlight-bonus enkel bij directe treffer
   G.streak++;
   let streakBonus = false;
   if (G.streak % 3 === 0) { gain += 2; streakBonus = true; }
@@ -1145,7 +1156,7 @@ function antwoordGoed(q, p, btnEl) {
   let fanMul = 1;
   if (!firstTry) fanMul = 0.5;               // een herkansing laat het publiek maar half zo hard juichen
   else {
-    if (G.spot > 0) fanMul += 0.5;           // snel, binnen de spotlight
+    if (spot) fanMul += 0.5;           // snel, binnen de spotlight
     if (streakBonus) fanMul += 0.5;          // op een streak-mijlpaal (3 op een rij)
     if (q.gold) fanMul += 1;                 // gouden vraag laat de zaal helemaal los
   }
@@ -1367,7 +1378,7 @@ function tweedeMisser(q, p, btnEl) {
   setTimeout(() => {
     if (G !== g) return;
     const goed = G.mode === 'kies' ? goedeKnop(q, '.choice-btn') : null;
-    if (goed) laatZien(q, goed);
+    laatZien(q, goed);
     toonVerder(goed);
   }, motionOff() ? 0 : VERDER_NA);
 }
@@ -1428,13 +1439,17 @@ function tienSvg(q, t) {
 }
 /* Eerst meten, dan schrijven. Het vak houdt zijn hoogte (de twee rijen knoppen
    krijgen hun maat vast mee), dus er verspringt niets; staat er maar één rij
-   knoppen, dan is er geen plek en blijft het bij het antwoord. */
+   knoppen, dan is er geen plek en blijft het bij het antwoord. Typte ze, dan komt
+   het plaatje op de plek van het cijferblok: dat is uitgepraat, en het antwoord
+   staat al in de som. */
 function laatZien(q, goed) {
-  const t = tienPlaatje(q), rij = goed.parentNode;
-  if (!t || !rij.classList.contains('choices')) return;
-  const h = goed.offsetHeight, hoog = rij.offsetHeight;
-  if (hoog < h * 1.8) return;
-  rij.style.gridTemplateRows = `${h}px ${h}px`;
+  const t = tienPlaatje(q), rij = goed ? goed.parentNode : document.querySelector('#answer-area .numpad');
+  if (!t || !rij || !rij.matches('.choices, .numpad')) return;
+  if (goed) {
+    const h = goed.offsetHeight, hoog = rij.offsetHeight;
+    if (hoog < h * 1.8) return;
+    rij.style.gridTemplateRows = `${h}px ${h}px`;
+  }
   rij.insertAdjacentHTML('afterbegin', tienSvg(q, t));
   rij.classList.add('laat');
   const eerst = $('question-text').firstChild;   // "8 + 5 = ": het tweede getal wordt goud

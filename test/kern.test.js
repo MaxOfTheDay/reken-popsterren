@@ -2751,6 +2751,25 @@ zaak('KZ', () => {
   check(klein < 0.3, `KZ · zoek het getal tot 20: het ontbrekende getal is 1 tot 4 in ${Math.round(100 * klein)}% (eerst 45%)`, '');
 });
 
+/* TY · Typen aan het eind van een show: alleen als het goed gaat, nooit op de
+   eerste rij, en nooit tegen wat de ouder koos in. */
+zaak('TY', () => {
+  const { app, p } = verseSter('Typ');
+  const klaar = app.run('typKlaar'), goed = [1, 0, 1, 1, 1, 1];
+  const op = (rij, reeks, gehaald) => { p.pad = { klaar: gehaald, rij, shows: 1, goed: 0, vragen: 6, reeks }; return klaar(p, 'rekenen'); };
+  check(!op('tot10', goed, []) && op('tot20', goed, ['tot10']) && !op('tot20', [1, 1, 1, 1], ['tot10']) && !op('tot20', [1, 1, 0, 1, 0, 1], ['tot10']),
+    'TY · op een rij: vanaf de tweede, en met hoogstens één misser in de laatste vijf', '');
+  p.pad = { klaar: app.LEERPAD.map(r => r.id) };
+  p.perf = 0.8; const sterk = klaar(p, 'rekenen'); p.perf = 0.4;
+  check(sterk && !klaar(p, 'rekenen'), 'TY · voorbij de laatste rij: als haar niveau goed zit', '');
+  p.perf = 0.8;
+  const uit = ['mix', 'typ'].map(m => { p.settings.mode = m; return klaar(p, 'rekenen'); });
+  p.settings.mode = 'kies'; p.settings.modus = 'vrij';
+  check(!uit.some(Boolean) && !klaar(p, 'rekenen'), 'TY · bij Mix, Typen en Zelf kiezen geldt wat de ouder koos', '');
+  delete p.settings.modus;
+  check(!klaar(p, 'klok'), 'TY · een plaatje typ je nooit', '');
+});
+
 /* LZ · Laat zien: het plaatje na een tweede misser klopt met de som. Een plaatje
    met een stip te veel leert een kind iets fouts, dus elke som die eronder valt
    wordt nageteld: niet de code nagerekend, maar de stippen in de tekening. */

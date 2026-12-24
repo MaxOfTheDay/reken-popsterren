@@ -1288,6 +1288,33 @@ function rijStand(p, k) {
   const t = k === 'rekenen' ? p.pad : p[LADDERS[k].stand];
   return t && t.rij && t.rij === (k === 'rekenen' ? padNu(p) : ladderNu(p, k)) ? t : null;
 }
+/* ZELF TYPEN, EERDER. Een antwoord kiezen is iets anders dan het weten: bij
+   sommen tot 100 wijst het laatste cijfer alleen al vaak de goede knop aan. Het
+   typen kwam pas als het hele leerpad achter de rug was. Nu eindigt een show met
+   TYP_EIND getypte antwoorden, bij elk thema dat goed gaat:
+     op een rij    van haar laatste TYP_REEKS vragen van die rij hoogstens één mis
+     voorbij de laatste rij   haar niveau staat op TYP_PERF of hoger
+   Nooit op de eerste rij van een ladder: daar is de som zelf nog het werk, en
+   wie daar begint is het jongst. Alleen op Leerpad met Antwoord op Kiezen; bij
+   Mix en Typen gebeurt het al, en bij Zelf kiezen is kiezen gewoon kiezen.
+   Eén keer per show bepaald (startLevel): dan weet het scherm van de eerste
+   vraag af dat er een cijferblok komt, en verspringt er niets. */
+const TYP_EIND = 2, TYP_REEKS = 5, TYP_PERF = 0.6;
+function typKlaar(p, k) {
+  const s = p.settings;
+  if (zelfGekozen(s) || s.mode !== 'kies' || PLAATJE.includes(k)) return false;
+  const nu = k === 'rekenen' ? padNu(p) : ladderNu(p, k);
+  if (nu === 'alles') return p.perf >= TYP_PERF;
+  const eerste = k === 'rekenen' ? (padRijen(s).rijen.find(r => !r.uit) || {}).id : LADDERS[k].pad[0].id;
+  const reeks = ((rijStand(p, k) || {}).reeks || []).slice(-TYP_REEKS);
+  return nu !== eerste && reeks.length === TYP_REEKS && reeks.filter(g => !g).length <= 1;
+}
+// Is deze vraag het nieuwe van de rij waar ze nu op staat? Dan loopt er geen balk leeg (zie startSpot).
+function nogNieuw(p, q, k) {
+  if (zelfGekozen(p.settings) || !THEMA[k]) return false;
+  const nu = k === 'rekenen' ? padNu(p) : ladderNu(p, k);
+  return nu !== 'alles' && vraagIsNieuw(q, nu);
+}
 /* STAAT ZE VAST (rijVast), dan komt een deel van de verse vragen (VAST_MAKKELIJK)
    uit wat ze al kon: dezelfde vraagmaker, maar zonder haar rij. Zo blijft een
    show lukken terwijl ze op de rij blijft oefenen. Op de eerste rij is er niets
