@@ -750,6 +750,8 @@ const APPLY = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a 
     await p2.waitForFunction(() => typeof startLevel === 'function');
     const balk = await p2.evaluate(async () => {
       P().settings.mode = 'kies';
+      P().pad = { klaar: LEERPAD.map(r => r.id) };   // voorbij de laatste rij: niets is nog nieuw, dus de balk is er
+      P().perf = 0.5;
       startLevel(P().level);
       // wachten tot de klok loopt, niet een vast aantal ms (zie op() hieronder)
       for (let i = 0; i < 100 && !spotAnim; i++) await new Promise(r => setTimeout(r, 20));
@@ -856,6 +858,49 @@ const APPLY = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a 
     await p3.waitForTimeout(300);
     const na = await p3.evaluate(() => G.idx);
     check(na === voor + 1, 'na een tweede misser: de goede knop aantikken gaat naar de volgende som', `${voor} -> ${na}`);
+    await ctx.close();
+  }
+
+  /* ================= Nieuw zonder haast, en typen aan het eind =================
+     Bij het nieuwe van haar rij is er geen balk die leegloopt, en krijgt ze de +1
+     altijd; de klok loopt stil door. Gaat de rij goed, dan typt ze het eind van
+     de show, en het scherm houdt daar vanaf de eerste vraag plaats voor. */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await cacheFonts(ctx);
+    const p5 = await ctx.newPage();
+    p5.on('pageerror', e => pageErrors.push('PAGEERROR ' + e.message));
+    await p5.goto(APP_URL + '&demo&star=p1');
+    await p5.waitForFunction(() => typeof startLevel === 'function');
+    const start = reeks => p5.evaluate(reeks => {
+      Object.assign(P().settings, { mode: 'kies', ops: ['+', '-'], max: 20, themas: [], perLevel: 8 });
+      delete P().settings.modus;
+      P().pad = { klaar: ['tot10', 'tot20'], rij: 'brug20', shows: 2, goed: 1, vragen: 8, reeks };
+      startLevel(P().level); G.goldIdx = -1;
+    }, reeks);
+    await start([1, 1, 1, 1, 1]);
+    const som = (tmpl, ans, brug) => p5.evaluate(q => { G.lock = false; G.qs[G.idx] = q; renderQuestion();
+      return { rail: getComputedStyle(document.querySelector('.spot-rail')).display, klok: !!G.timer }; }, { tmpl, ans, op: '+', kind: 'classic', brug });
+    const oud = await som('3 + 4 = @', 7), nieuw = await som('8 + 5 = @', 13, true);
+    check(oud.rail !== 'none' && nieuw.rail === 'none' && nieuw.klok, 'het nieuwe van haar rij: geen balk die leegloopt, de klok loopt stil door', JSON.stringify([oud, nieuw]));
+    const plus = await p5.evaluate(() => { stopSpot(); G.spot = 0; const d = P().diamonds; submitAnswer(13, null); return P().diamonds - d; });
+    check(plus === 3, 'het nieuwe van haar rij: de +1 is er ook als ze er lang over deed', String(plus));
+    const wijzen = () => p5.evaluate(() => { const uit = []; const cijfers = $('screen-game').classList.contains('met-cijfers');
+      for (let i = 0; i < 8; i++) { G.idx = i; G.qs[i] = { tmpl: '3 + 4 = @', ans: 7, op: '+', kind: 'classic' }; renderQuestion(); uit.push(G.mode); } stopSpot(); return uit.join() + ' ' + cijfers; });
+    await start([1, 1, 1, 1, 0]);
+    const goed = await wijzen();
+    await start([1, 1, 0, 1, 0]);
+    const nog = await wijzen();
+    check(goed === 'kies,kies,kies,kies,kies,kies,typ,typ true' && nog === 'kies,kies,kies,kies,kies,kies,kies,kies false',
+      'gaat haar rij goed, dan typt ze de laatste twee, en anders niet', goed + ' | ' + nog);
+    // getypt en twee keer mis: hetzelfde plaatje, op de plek van het cijferblok
+    await p5.evaluate(() => { P().settings.mode = 'typ'; startLevel(P().level); G.goldIdx = -1;
+      G.qs[0] = { tmpl: '8 + 5 = @', ans: 13, op: '+', kind: 'classic', brug: true }; renderQuestion(); submitAnswer(3, null); });
+    await p5.waitForFunction(() => !G.lock);
+    await p5.evaluate(() => submitAnswer(4, null));
+    await p5.waitForSelector('.numpad.laat .laat-plaat');
+    const typ = await p5.evaluate(() => ({ knop: getComputedStyle(document.querySelector('.num-btn')).visibility, stippen: document.querySelectorAll('.laat-plaat .lz-stip').length }));
+    check(typ.knop === 'hidden' && typ.stippen === 13, 'Laat zien komt ook na een getypte misser, op de plek van het cijferblok', JSON.stringify(typ));
     await ctx.close();
   }
 

@@ -729,6 +729,11 @@
   .choices.laat > .choice-btn.good { grid-column: 1 / -1; grid-row: 2; }
   .choices.laat .wijs-hand { right: 10%; animation-delay: var(--laat-klaar); }
   .laat-plaat { grid-column: 1 / -1; grid-row: 1; width: 100%; height: 100%; min-height: 0; overflow: visible; animation: lzKomt .22s ease-out both; }
+  .numpad.laat { position: relative; }
+  .numpad.laat > .num-btn { visibility: hidden; }
+  .numpad.laat > .laat-plaat { position: absolute; inset: 0; }
+  /* staand staat het blok onder de som: dan hoort het plaatje er vlak onder, niet midden in de leegte */
+  @media (orientation: portrait) { .numpad.laat > .laat-plaat { inset: 12px 0 auto; height: auto; } }
   .lz-vak { fill: rgba(255,255,255,.1); stroke: rgba(255,255,255,.62); stroke-width: 1; }
   .lz-vol { fill: none; stroke: var(--gold-accent); stroke-width: 2.6; opacity: 0; animation: lzKomt .2s ease-out 1.5s forwards; }
   .lz-stip { fill: var(--lavender-vul); animation: lzKomt .24s ease-out .15s both; }

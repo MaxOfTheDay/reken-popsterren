@@ -5100,6 +5100,11 @@
   .choices.laat > .choice-btn.good { grid-column: 1 / -1; grid-row: 2; }
   .choices.laat .wijs-hand { right: 10%; animation-delay: var(--laat-klaar); }
   .laat-plaat { grid-column: 1 / -1; grid-row: 1; width: 100%; height: 100%; min-height: 0; overflow: visible; animation: lzKomt .22s ease-out both; }
+  .numpad.laat { position: relative; }
+  .numpad.laat > .num-btn { visibility: hidden; }
+  .numpad.laat > .laat-plaat { position: absolute; inset: 0; }
+
+  @media (orientation: portrait) { .numpad.laat > .laat-plaat { inset: 12px 0 auto; height: auto; } }
   .lz-vak { fill: rgba(255,255,255,.1); stroke: rgba(255,255,255,.62); stroke-width: 1; }
   .lz-vol { fill: none; stroke: var(--gold-accent); stroke-width: 2.6; opacity: 0; animation: lzKomt .2s ease-out 1.5s forwards; }
   .lz-stip { fill: var(--lavender-vul); animation: lzKomt .24s ease-out .15s both; }
@@ -26868,6 +26873,33 @@ function rijStand(p, k) {
 
 
 
+
+
+
+
+
+
+
+const TYP_EIND = 2, TYP_REEKS = 5, TYP_PERF = 0.6;
+function typKlaar(p, k) {
+  const s = p.settings;
+  if (zelfGekozen(s) || s.mode !== 'kies' || PLAATJE.includes(k)) return false;
+  const nu = k === 'rekenen' ? padNu(p) : ladderNu(p, k);
+  if (nu === 'alles') return p.perf >= TYP_PERF;
+  const eerste = k === 'rekenen' ? (padRijen(s).rijen.find(r => !r.uit) || {}).id : LADDERS[k].pad[0].id;
+  const reeks = ((rijStand(p, k) || {}).reeks || []).slice(-TYP_REEKS);
+  return nu !== eerste && reeks.length === TYP_REEKS && reeks.filter(g => !g).length <= 1;
+}
+
+function nogNieuw(p, q, k) {
+  if (zelfGekozen(p.settings) || !THEMA[k]) return false;
+  const nu = k === 'rekenen' ? padNu(p) : ladderNu(p, k);
+  return nu !== 'alles' && vraagIsNieuw(q, nu);
+}
+
+
+
+
 const VAST_MAKKELIJK = 0.4;
 function instErvoor(p, k, inst) {
   if (k === 'rekenen') {
@@ -28944,6 +28976,7 @@ function startLevel(lvl, eigenOvergang) {
         klaarBijStart: (p.readyTrophies || []).slice(),
         missShown: 0, chainShown: 0, missDirty: false, chainDirty: false, countGood: 0, countSeen: 0,
         nieuwRij: nieuwTeTonen[cur] || null,
+        typ: count ? [] : themasAan(s).filter(k => typKlaar(p, k)),
         vlot: [],
         uitslag: [] };
 
@@ -29039,6 +29072,10 @@ function bundelAan() {
     { duration: BUNDEL_AAN.duur, delay: BUNDEL_AAN.na + BUNDEL_AAN.duur, easing: MOTION.uit, fill: 'backwards' }));
 }
 
+
+
+
+const eindTypen = q => G.idx >= G.total - TYP_EIND && !q.gold && G.typ.includes((G.themaPlan || [])[G.idx]);
 function renderQuestion() {
   const p = P();
   const s = p.settings;
@@ -29062,7 +29099,7 @@ function renderQuestion() {
   const q = G.qs[G.idx];
 
 
-  G.mode = G.count ? 'count' : q.tik ? 'tik' : q.kiezen || PLAATJE.includes(q.kind) ? 'kies' : (s.mode === 'mix' ? pick(['kies', 'typ']) : s.mode);
+  G.mode = G.count ? 'count' : q.tik ? 'tik' : q.kiezen || PLAATJE.includes(q.kind) ? 'kies' : (s.mode === 'mix' ? pick(['kies', 'typ']) : eindTypen(q) ? 'typ' : s.mode);
   G.input = '';
   G.lock = false;
   G.retried = false;
@@ -29162,7 +29199,7 @@ const naastElkaar = () => getComputedStyle($('answer-area').parentNode).flexDire
 
 
 
-const kanTypen = s => s.mode !== 'kies' && themasAan(s).some(k => !PLAATJE.includes(k));
+const kanTypen = s => (s.mode !== 'kies' || G.typ.length > 0) && themasAan(s).some(k => !PLAATJE.includes(k));
 
 const KNOP_MAX = 150;
 function vakVullen(area) {
@@ -29549,7 +29586,12 @@ function drawQuestion() {
   const q = G.qs[G.idx];
   $('question-card').classList.toggle('golden', !!q.gold);
   $('question-card').classList.toggle('nieuw', !!q.nieuw);
-  $('question-card').classList.toggle('zonder-tijd', !!G.count);
+
+
+
+
+  G.spotStil = !G.count && !!G.themaPlan && nogNieuw(P(), q, G.themaPlan[G.idx]);
+  $('question-card').classList.toggle('zonder-tijd', !!G.count || G.spotStil);
 
 
 
@@ -29808,7 +29850,8 @@ function spotLoopt(vullen) {
   const al = (1 - G.spot / 100) * SPOT_DUUR;
   G.spotStart = performance.now() - al;
   const balk = $('spotlight-bar');
-  if (balk && balk.animate) {
+
+  if (balk && balk.animate && !G.spotStil) {
     const kf = [];
     if (vullen) {
 
@@ -30000,7 +30043,8 @@ function antwoordGoed(q, p, btnEl) {
 
   if (firstTry && !q.terug) { decWeak(p, q); bumpLearned(p, q); }
   let gain = 2;
-  if (firstTry && G.spot > 0) gain += 1;
+  const spot = G.spot > 0 || G.spotStil;
+  if (firstTry && spot) gain += 1;
   G.streak++;
   let streakBonus = false;
   if (G.streak % 3 === 0) { gain += 2; streakBonus = true; }
@@ -30014,7 +30058,7 @@ function antwoordGoed(q, p, btnEl) {
   let fanMul = 1;
   if (!firstTry) fanMul = 0.5;
   else {
-    if (G.spot > 0) fanMul += 0.5;
+    if (spot) fanMul += 0.5;
     if (streakBonus) fanMul += 0.5;
     if (q.gold) fanMul += 1;
   }
@@ -30236,7 +30280,7 @@ function tweedeMisser(q, p, btnEl) {
   setTimeout(() => {
     if (G !== g) return;
     const goed = G.mode === 'kies' ? goedeKnop(q, '.choice-btn') : null;
-    if (goed) laatZien(q, goed);
+    laatZien(q, goed);
     toonVerder(goed);
   }, motionOff() ? 0 : VERDER_NA);
 }
@@ -30298,12 +30342,16 @@ function tienSvg(q, t) {
 
 
 
+
+
 function laatZien(q, goed) {
-  const t = tienPlaatje(q), rij = goed.parentNode;
-  if (!t || !rij.classList.contains('choices')) return;
-  const h = goed.offsetHeight, hoog = rij.offsetHeight;
-  if (hoog < h * 1.8) return;
-  rij.style.gridTemplateRows = `${h}px ${h}px`;
+  const t = tienPlaatje(q), rij = goed ? goed.parentNode : document.querySelector('#answer-area .numpad');
+  if (!t || !rij || !rij.matches('.choices, .numpad')) return;
+  if (goed) {
+    const h = goed.offsetHeight, hoog = rij.offsetHeight;
+    if (hoog < h * 1.8) return;
+    rij.style.gridTemplateRows = `${h}px ${h}px`;
+  }
   rij.insertAdjacentHTML('afterbegin', tienSvg(q, t));
   rij.classList.add('laat');
   const eerst = $('question-text').firstChild;
