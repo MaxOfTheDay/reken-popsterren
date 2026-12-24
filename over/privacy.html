@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy — Rekensterren</title>
+<meta name="description" content="Wat Rekensterren bewaart en wat niet: alles van je kind blijft op je eigen toestel.">
+<link rel="icon" href="../icon-192.png">
+<meta name="theme-color" content="#33084c">
+<!--
+  De privacypagina, voor ouders. Zelfde opzet als index.html hiernaast: geen
+  bouwstap, relatieve adressen, dezelfde letter en kleuren.
+
+  Wat hier staat is een belofte, en elke regel hoort bij code:
+    - blijft op dit toestel   load/save in src/25-kern.js (localStorage)
+    - bezoeken tellen         het scriptje van Cloudflare onderaan index.html
+    - foutjes                 src/05-foutmelder.js en worker/fouten.js
+    - naar een ander toestel  worker/overzetten.js (OVERZET_MS: een kwartier)
+    - een mail                MAIL_ADRES in src/70-ouderdeel.js
+    - de stem                 speak in src/30-zintuigen.js: het toestel leest voor,
+                              en sommige stemmen doen dat via internet
+  Gaat er iets bij naar buiten, of blijft iets langer bewaard, pas dan éérst deze
+  pagina aan, met een nieuwe datum onderaan.
+-->
+<style>
+  @font-face {
+    font-family: 'Fredoka'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url('../assets/font/fredoka-latin.woff2') format('woff2');
+  }
+  :root {
+    --nacht: #33084c; --vloer: #3a0f48; --goud: #ffd740;
+    --tekst: #f6ecff; --zacht: #d9c6f2;
+    --vlak: rgba(255,255,255,.075); --vlak-rand: rgba(255,255,255,.14);
+  }
+  * { box-sizing: border-box; }
+  /* net als index.html hiernaast: aan het einde stopt het, vast */
+  html { overscroll-behavior: none; }
+  body {
+    margin: 0; font-family: 'Fredoka', system-ui, sans-serif; color: var(--tekst); line-height: 1.5; font-size: 17px;
+    background: var(--nacht) radial-gradient(120% 80% at 50% 0%, #4b1580 0%, var(--nacht) 55%, var(--vloer) 100%) fixed;
+    overflow-x: hidden;
+  }
+  main { max-width: 620px; margin: 0 auto; padding: 0 16px 40px; }
+  .terug { position: sticky; top: max(10px, env(safe-area-inset-top)); z-index: 5; display: inline-block; margin: 14px 0 0;
+    padding: 8px 14px; border-radius: 999px; color: var(--tekst); text-decoration: none; font-weight: 500;
+    background: rgba(51,8,76,.88); border: 1px solid var(--vlak-rand); }
+  header { text-align: center; padding: 10px 0 0; }
+  h1 { font-size: clamp(30px, 8vw, 38px); line-height: 1.1; margin: 0; }
+  .belofte { font-size: clamp(18px, 4.6vw, 22px); font-weight: 600; margin: 8px auto 0; max-width: 26ch; text-wrap: balance; }
+  h2 { font-size: clamp(20px, 5vw, 24px); margin: 0 0 12px; color: var(--goud); text-align: center; text-wrap: balance; }
+  section { margin-top: 36px; }
+
+  /* wat er niet is, in één oogopslag: dezelfde vier tegeltjes als "Goed om te weten" */
+  .niet { list-style: none; padding: 0; margin: 24px auto 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 480px; }
+  .niet li { border-radius: 18px; padding: 12px 4px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    text-align: center; font-size: 14px; font-weight: 600; line-height: 1.2; background: var(--vlak); border: 1px solid var(--vlak-rand); }
+  .niet span { font-size: 26px; line-height: 1; }
+
+  .kaart { list-style: none; margin: 0; padding: 0 16px; border-radius: 20px; background: var(--vlak); border: 1px solid var(--vlak-rand); }
+  .kaart li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 12px; padding: 14px 0; }
+  .kaart li + li { border-top: 1px solid var(--vlak-rand); }
+  .kaart .ico { font-size: 24px; line-height: 1.2; }
+  .kaart b { display: block; font-weight: 600; }
+  .kaart p { margin: 2px 0 0; color: var(--zacht); font-size: 16px; }
+  a { color: var(--goud); overflow-wrap: anywhere; }
+  .vraag { text-align: center; }
+  .vraag p { margin: 0 auto 10px; max-width: 44ch; }
+  .datum { color: var(--zacht); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="terug" id="terug" href="index.html">← Terug</a>
+
+  <header>
+    <h1>Privacy</h1>
+    <p class="belofte">Wat je kind speelt, blijft op je eigen toestel.</p>
+  </header>
+
+  <ul class="niet" aria-label="Wat er niet is">
+    <li><span aria-hidden="true">👤</span>Geen<br>account</li>
+    <li><span aria-hidden="true">🚫</span>Geen<br>reclame</li>
+    <li><span aria-hidden="true">🍪</span>Geen<br>cookies</li>
+    <li><span aria-hidden="true">💶</span>Niets<br>te koop</li>
+  </ul>
+
+  <section aria-labelledby="kop-blijft">
+    <h2 id="kop-blijft">Blijft op je toestel</h2>
+    <ul class="kaart">
+      <li><span class="ico" aria-hidden="true">⭐</span><div><b>Alles van je kind</b>
+        <p>De naam, de sterren, de kleren en hoe het oefenen gaat. Wij krijgen dat niet te zien.</p></div></li>
+      <li><span class="ico" aria-hidden="true">🗑️</span><div><b>Wissen kan altijd</b>
+        <p>Eén ster verwijder je via de knop Ouders. Alles in één keer: wis in je browser de gegevens van rekensterren.be.</p></div></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="kop-weg">
+    <h2 id="kop-weg">Gaat wel naar buiten</h2>
+    <ul class="kaart">
+      <li><span class="ico" aria-hidden="true">📊</span><div><b>Bezoeken tellen</b>
+        <p>Hoe vaak het spel opengaat, hoe snel, in welk land en op wat voor toestel. Zonder naam. Dat telt Cloudflare voor ons, en we kunnen zes maanden terugkijken.</p></div></li>
+      <li><span class="ico" aria-hidden="true">🐞</span><div><b>Foutjes in het spel</b>
+        <p>Gaat er iets stuk, dan krijgen we een kort bericht: wat er misging, op welk scherm en op wat voor toestel. Geen naam, geen sterren. Na drie maanden is het weg.</p></div></li>
+      <li><span class="ico" aria-hidden="true">📲</span><div><b>Naar een ander toestel</b>
+        <p>Alleen als jij dat kiest. Dan staan alle sterren, met hun naam, even online bij Cloudflare, achter een code. Die kopie verdwijnt zodra je ze ophaalt, en anders na een kwartier.</p></div></li>
+      <li><span class="ico" aria-hidden="true">🔊</span><div><b>De stem</b>
+        <p>Je toestel leest zelf voor. Sommige stemmen gebruiken daarvoor internet: dan gaat het zinnetje naar de maker van die stem. De naam van je kind zit daar nooit in.</p></div></li>
+      <li><span class="ico" aria-hidden="true">🌐</span><div><b>De website</b>
+        <p>Die staat bij GitHub. Zoals bij elke website ziet GitHub je IP-adres, en het bewaart dat voor de veiligheid.</p></div></li>
+    </ul>
+  </section>
+
+  <section class="vraag" aria-labelledby="kop-vraag">
+    <h2 id="kop-vraag">Een vraag?</h2>
+    <p>Mail naar <a href="mailto:maxmakes.app@gmail.com?subject=Privacy%20Rekensterren">maxmakes.app@gmail.com</a>. Je mag ook vragen wat we van je hebben, of om het te wissen. Je mailadres gebruiken we alleen om te antwoorden.</p>
+    <p>Kom je er met ons niet uit, dan kun je terecht bij de Gegevensbeschermingsautoriteit.</p>
+    <p class="datum">Laatst aangepast op 24 december 2026</p>
+  </section>
+</main>
+<script>
+  /* Terug: echt terug, naar de plek waar je was (zie index.html hiernaast).
+     Rechtstreeks geopend is er niets om naar terug te gaan: dan de link. */
+  document.getElementById('terug').addEventListener('click', function (e) {
+    if (!/[?&]van=/.test(location.search) || history.length < 2) return;
+    e.preventDefault();
+    history.back();
+  });
+</script>
+</body>
+</html>
