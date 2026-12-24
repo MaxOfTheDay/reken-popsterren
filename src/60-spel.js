@@ -949,7 +949,8 @@ function spotLoopt(vullen) {
   const al = (1 - G.spot / 100) * SPOT_DUUR;   // ms die er al af zijn
   G.spotStart = performance.now() - al;
   const balk = $('spotlight-bar');
-  if (balk && balk.animate) {
+  // bij een nieuwe som staat er geen balk (zie renderQuestion): dan loopt alleen de klok
+  if (balk && balk.animate && !G.spotStil) {
     const kf = [];
     if (vullen) {
       // van leeg naar vol, uitlopend (dezelfde 1-(1-u)^3 als MOTION.uit ongeveer)
