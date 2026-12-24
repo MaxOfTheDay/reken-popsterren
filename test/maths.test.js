@@ -930,7 +930,9 @@ const APPLY = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a 
       startLevel(P().level); await wacht(300);
       const verder = async () => { for (let i = 0; i < 100 && G.lock; i++) await wacht(30); };
       // de eerste vraag twee keer fout: gemist
-      while (G.goldIdx === 0 || (G.plan[0] && G.plan[0].type)) { startLevel(P().level); await wacht(300); }
+      // ... in een show waar plek 3 vrij is: op de gouden vraag of een speciale vraag komt hij niet terug
+      const bezet = i => G.goldIdx === i || (G.plan[i] && G.plan[i].type);
+      while (bezet(0) || bezet(2)) { startLevel(P().level); await wacht(300); }
       const keuzes = () => [...document.querySelectorAll('#answer-area .choice-btn')].map(b => +b.dataset.v);
       const q0 = G.qs[0], fout = keuzes().find(v => v !== q0.ans), fout2 = keuzes().find(v => v !== q0.ans && v !== fout);
       submitAnswer(fout); submitAnswer(fout2); await wacht(50);

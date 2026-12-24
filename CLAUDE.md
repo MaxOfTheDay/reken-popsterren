@@ -21,11 +21,11 @@ npm test           # alles, inclusief echte Chromium — minuten, vereist npm in
 open index.html    # het spel zelf, zonder meer
 ```
 
-**`npm run check` is de poort waar élke wijziging doorheen moet** (vier
-Node-suites: `inhoud`, `kern`, `saves`, `kleedkamer`, op kaal Node; hoeveel
-controles het zijn zegt hij zelf). `npm test` doet die vier en daarna elk ander
-`test/*.test.js`, een paar tegelijk en wat omvalt nog één keer alleen (zie
-`test/suites.js`); de meeste starten een echte Chromium — `hub` en `overzetten`
+**`npm run check` is de poort waar élke wijziging doorheen moet** (de
+Node-suites `inhoud`, `kern`, `vragen`, `saves` en `kleedkamer`, op kaal Node; hoeveel
+controles het zijn zegt hij zelf). `npm test` doet die en daarna elk ander
+`test/*.test.js`, een paar tegelijk en wat omvalt nog één keer alleen, behalve
+na een JavaScript-fout in de pagina: die is nooit "druk" (zie `test/suites.js`); de meeste starten een echte Chromium — `hub` en `overzetten`
 draaien ook op kaal Node. De studio (Publiceren) duwt main niet zelf: hij maakt
 een PR met auto-merge aan (`openPr` in `test/versie.js`, hub zaak N), dus ook een
 wereld gaat langs de keuring op GitHub.

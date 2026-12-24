@@ -766,10 +766,10 @@ function lees(req, max) {
     req.on('end', () => ok(b.trim()));
   });
 }
-/* De keuringen die in seconden klaar zijn -- dezelfde vier als `npm run check`.
+/* De keuringen die in seconden klaar zijn -- dezelfde als `npm run check`.
    De browsersuites horen hier niet bij: die duren minuten en er is al een knop
    voor bij het vastleggen (zie commitAll). */
-const KEURINGEN = ['inhoud', 'kern', 'saves', 'kleedkamer'];
+const KEURINGEN = require('./suites').KEURING;
 function keuring() {
   let uit = '';
   return KEURINGEN.reduce((p, naam) => p.then(() => new Promise((ok, fout) => {

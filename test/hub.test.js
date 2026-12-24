@@ -31,6 +31,7 @@
  * Draaien:  npm run test:hub
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { check, zaak, klaar } = require('./meld')('hub');
 const { laadApp } = require('./app');
@@ -800,6 +801,25 @@ zaak('F · de snelkoppeling', () => {
     check(!/naarMain/.test(pv + vs) && !/':main'\]|'push',\s*'origin',\s*'main'|tak \+ ':main'/.test(pv + vs)
       && /versie\.openPr\(/.test(pv),
       'N · de studio duwt main nooit zelf; Publiceren gaat via versie.openPr', 'preview.js of versie.js duwt main nog');
+  }
+  /* ---- O · de tweede kans ----
+     Wat omvalt draait nog één keer: een beeldje te laat is geen fout. Een fout
+     in de pagina wel, ook als hij de tweede keer wegblijft. */
+  {
+    const { allesDraaien } = require('./suites');
+    const map = fs.mkdtempSync(path.join(os.tmpdir(), 'suites-'));
+    fs.mkdirSync(path.join(map, 'test'));
+    // valt alleen de eerste keer om, met deze regel in de uitslag
+    const eenKeer = (naam, regel) => fs.writeFileSync(path.join(map, 'test', naam + '.test.js'),
+      `const fs = require('fs'), al = __filename + '.al';
+       if (fs.existsSync(al)) { console.log('1/1 controles geslaagd.'); process.exit(0); }
+       fs.writeFileSync(al, ''); console.log('Eerste fouten:\\n  - ' + ${JSON.stringify(regel)}); process.exit(1);`);
+    eenKeer('traag', 'de pil staat op 43px');
+    eenKeer('stuk', 'geen javascript-fouten: PAGEERROR P(...) is null');
+    const r = await allesDraaien({ wortel: map, alleen: ['traag', 'stuk'], tegelijk: 2 });
+    fs.rmSync(map, { recursive: true, force: true });
+    check(r.wiebel.map(w => w.naam).join() === 'traag', 'O · een beeldje te laat krijgt een tweede kans', JSON.stringify(r));
+    check(!r.ok && r.mis.join() === 'stuk' && /P\(\.\.\.\) is null/.test(r.tekst), 'O · een fout in de pagina krijgt die niet', JSON.stringify(r));
   }
   klaar();
 })();

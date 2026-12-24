@@ -68,7 +68,7 @@ async function zetKaart(page, { wereld, diamanten, wens }) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     await cacheFonts(ctx);
     const page = await ctx.newPage();
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1');
     await page.waitForTimeout(400);
     for (const geval of [
@@ -90,7 +90,7 @@ async function zetKaart(page, { wereld, diamanten, wens }) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await cacheFonts(ctx);
     const page = await ctx.newPage();
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1');
     await page.waitForTimeout(400);
     await zetKaart(page, { wereld: 'langst', diamanten: 30, wens: false });
@@ -114,7 +114,7 @@ async function zetKaart(page, { wereld, diamanten, wens }) {
     const ctx = await browser.newContext({ viewport: { width: 740, height: 360 } });
     await cacheFonts(ctx);
     const page = await ctx.newPage();
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1');
     await page.waitForTimeout(400);
     const r = await page.evaluate(async () => {
@@ -139,7 +139,7 @@ async function zetKaart(page, { wereld, diamanten, wens }) {
     await cacheFonts(ctx);
     const maat = async (scherm, sels) => {
       const page = await ctx.newPage();
-      page.on('pageerror', e => fouten.push(e.message));
+      page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
       await page.goto(APP_URL + '&demo&star=p1&wereld=4&stand=halverwege&screen=' + scherm);
       await page.waitForTimeout(1600);
       const r = await page.evaluate(sels => sels.map(s => {
@@ -180,7 +180,7 @@ async function zetKaart(page, { wereld, diamanten, wens }) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     await cacheFonts(ctx);
     const page = await ctx.newPage();
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     const rijen = {};
     for (const [naam, ga] of KOPPEN) {
       await page.goto(APP_URL + '&demo&star=p1');
@@ -217,7 +217,7 @@ async function zetKaart(page, { wereld, diamanten, wens }) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
     await cacheFonts(ctx);
     const page = await ctx.newPage();
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1&wereld=4&stand=halverwege&screen=dress');
     await page.waitForTimeout(1600);
     const r = await page.evaluate(() => {

@@ -91,7 +91,7 @@ async function pagina(browser, init, url) {
   const pg = await ctx.newPage();
   await cacheFonts(pg);
   const fouten = [];
-  pg.on('pageerror', e => fouten.push(e.message));
+  pg.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
   await pg.addInitScript(VOLG);
   if (init) await pg.addInitScript(init);
   await pg.goto(url || APP_URL);

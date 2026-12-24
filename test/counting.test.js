@@ -579,6 +579,10 @@ function check(ok, label, detail) {
     window.SpeechSynthesisUtterance = function (t) { this.text = t; };
     speechSynthesis.getVoices = () => [{ lang: 'nl-BE', name: 'Vlaams' }];
     const r = {};
+    // de show van daarnet even loslaten: haar tellen ("één", "twee") loopt op een
+    // eigen klok door, en viel op een drukke machine midden in deze meting
+    const show = G;
+    G = null;
     const ronde = async (gedrag, wacht) => {
       const log = [];
       speechSynthesis.speak = u => {
@@ -616,6 +620,7 @@ function check(ok, label, detail) {
     Object.assign(speechSynthesis, { speak: echt.speak, getVoices: echt.getVoices });
     window.SpeechSynthesisUtterance = echt.U;
     stemOpnieuwKiezen(); _voices = []; refreshVoices();
+    G = show;
     return r;
   });
   const tweeKeer = x => x.log.length === 2 && x.log[0].stem === 'nl-BE' && x.log[1].stem === null
@@ -694,7 +699,7 @@ function check(ok, label, detail) {
     const ip = await ctx.newPage();
     await cacheFonts(ip);
     const ipFout = [];
-    ip.on('pageerror', e => ipFout.push(e.message));
+    ip.on('pageerror', e => ipFout.push('PAGEERROR ' + e.message));
     await ip.addInitScript(() => {
       let open = false;
       window.__ios = [];

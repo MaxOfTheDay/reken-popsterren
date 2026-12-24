@@ -433,7 +433,8 @@ Dan nog `npm run bouw` en `npm run check`. Kern zaak **TR** kijkt het object na:
 een veld dat ontbreekt, een vraagmaker die een andere soort vraag maakt, een
 antwoord dat niet bij de knoppen staat. Zaak **SO** speelt een show met het
 thema alleen, met elk ander thema, en met alles aan; **KZ** kijkt de knoppen
-van elke rij na. Kijk het daarna met je ogen na: `npm run test:schuiven` (past
+van elke rij na. En `test/orakel.js` moet de vraag zelf kunnen nalezen, los van
+de vraagmaker (`vragen` zaak A). Kijk het daarna met je ogen na: `npm run test:schuiven` (past
 het op elke schermmaat, ook liggend en op 320) en `npm run shots`.
 
 Wat je **niet** hoeft te doen: de ladder, het doorschuiven, de kaart op Voor

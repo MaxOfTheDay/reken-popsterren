@@ -204,7 +204,7 @@ async function perMaat(browser, [w, h]) {
   for (const [naam, param, js] of SCHERMEN) {
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + param);
     await rust(page);
     if (js) { await page.evaluate(js); await rust(page); }
@@ -310,7 +310,7 @@ async function zaakE(browser, [w, h]) {
   await cacheFonts(ctx);
   const page = await ctx.newPage();
   const fouten = [];
-  page.on('pageerror', e => fouten.push(e.message));
+  page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
   await page.goto(APP_URL + '&demo&star=p1&screen=map');
   await rust(page);
   /* Alle drie de manieren van antwoorden, met elk thema en al zijn stappen (uit THEMAS en
@@ -374,7 +374,7 @@ async function zaakF(browser, [w, h]) {
   await cacheFonts(ctx);
   const page = await ctx.newPage();
   const fouten = [];
-  page.on('pageerror', e => fouten.push(e.message));
+  page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
   await page.goto(APP_URL + '&demo&star=p1&screen=map');
   await rust(page);
   const rg = await page.evaluate(async ([KLOK_ZOEK_MIN, TIK_MIN, OBJ_MIN, VAK_MIN]) => {
@@ -543,7 +543,7 @@ async function zaakZ(browser, [w, h]) {
   await cacheFonts(ctx);
   const page = await ctx.newPage();
   const fouten = [];
-  page.on('pageerror', e => fouten.push(e.message));
+  page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
   await page.goto(APP_URL + '&demo&star=p1&screen=map');
   await rust(page);
   const shows = [

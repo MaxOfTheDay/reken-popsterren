@@ -4,7 +4,7 @@
 # drukt, of als Claude ze draaide. Een push met de hand of een bewerking op
 # GitHub zelf werd door niemand nagekeken. Dit is dat vangnet.
 #
-#   keuring   npm run check: de vier Node-suites (seconden) plus de vraag of
+#   keuring   npm run check: de Node-suites (seconden) plus de vraag of
 #             index.html gelijkloopt met src/ (zaak H) -- geen npm install nodig
 #             plus de ontvanger van Overzetten (worker/overzetten.js, kaal Node)
 #             en bij een PR: is er een bestaande tekening vervangen zonder dat
@@ -23,7 +23,8 @@
 #             Ze draaien via test/alles.js, dus met dezelfde tweede kans als
 #             npm test en Publiceren: wat omvalt draait nog één keer, en slaagt
 #             het dan wel, dan blijft de PR groen met een gele waarschuwing die
-#             zegt welke controle wiebelde. Zonder die tweede kans gaf één
+#             zegt welke controle wiebelde (niet na een fout in de pagina
+#             zelf: die is meteen rood). Zonder die tweede kans gaf één
 #             beeldje te laat op een drukke GitHub-machine een rode PR en een
 #             mail "run failed", terwijl de code goed was.
 #   klaar     wacht op keuring en alle browserjobs, en is rood als er één rood

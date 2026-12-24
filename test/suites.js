@@ -8,7 +8,7 @@
  * drie plekken bijzetten. Nu doet elk test/*.test.js vanzelf mee.
  *
  * DE VOLGORDE
- *   1. de keuring (inhoud, kern, saves, kleedkamer): seconden, één voor één, en
+ *   1. de keuring (zie KEURING hieronder): seconden, één voor één, en
  *      bij de eerste fout stoppen -- valt die om, dan zegt de rest niets.
  *   2. de rest, een paar tegelijk. Een browsersuite gebruikt de processor een
  *      paar procent van de tijd en staat de rest te wachten op een animatie, dus
@@ -18,6 +18,10 @@
  *      zijn. Valt hij alleen óók om, dan is het een echte fout; slaagt hij
  *      alleen wel, dan staat hij in het verslag als "pas bij de tweede keer",
  *      zodat een suite die vaak wiebelt niet ongemerkt blijft wiebelen.
+ *      Eén ding krijgt geen tweede kans: een JavaScript-fout in de pagina. Een
+ *      drukke machine maakt een beeldje te laat, maar geen TypeError -- die zit
+ *      in het spel, en een kind dat op dat moment tikt krijgt hem ook. Twee van
+ *      die fouten gingen in 2026 zo onder een gele waarschuwing door.
  *
  * Geen npm en geen shell: dezelfde node die dit draait krijgt elk bestand
  * rechtstreeks (zie eenTest in preview.js voor waarom dat op Windows moet).
@@ -27,7 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const KEURING = ['inhoud', 'kern', 'saves', 'kleedkamer'];
+const KEURING = ['inhoud', 'kern', 'vragen', 'saves', 'kleedkamer'];
 
 function suites(wortel) {
   return fs.readdirSync(path.join(wortel, 'test'))
@@ -57,6 +61,11 @@ function eersteFouten(tekst) {
   const i = regels.findIndex(r => /Eerste fouten/.test(r));
   if (i < 0) return regels.slice(-5).map(r => r.trim()).filter(Boolean);
   return regels.slice(i + 1).filter(r => /^\s*-/.test(r)).map(r => r.trim().slice(0, 300)).slice(0, 5);
+}
+
+// Fouten in de pagina zelf. Elke suite zet er PAGEERROR voor (inhoud zaak Y kijkt dat na).
+function paginaFouten(tekst) {
+  return [...new Set(tekst.split('\n').filter(r => /PAGEERROR/.test(r)).map(r => r.trim().slice(0, 300)))];
 }
 
 /*
@@ -102,7 +111,12 @@ async function allesDraaien(opties) {
   const mis = [], wiebel = [];
   let tekst = '';
   for (const vorige of eerste.sort((a, b) => a.naam < b.naam ? -1 : 1)) {
-    const naam = vorige.naam;
+    const naam = vorige.naam, stuk = paginaFouten(vorige.tekst);
+    if (stuk.length) {
+      log('✗ ' + naam.padEnd(12) + String(vorige.s).padStart(4) + ' s  een fout in de pagina: geen tweede kans');
+      mis.push(naam); tekst += naam + ':\n' + stuk.slice(0, 5).join('\n') + '\n\n';
+      continue;
+    }
     const r = await draai(wortel, naam);
     log((r.ok ? '✓ ' : '✗ ') + naam.padEnd(12) + String(r.s).padStart(4) + ' s  '
       + (r.ok ? 'pas bij de tweede keer -- ' + slotregel(r.tekst) : slotregel(r.tekst)));
