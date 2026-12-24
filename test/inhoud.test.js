@@ -45,6 +45,8 @@
  *   Y  wachten op rust    -- na het laden van een pagina wacht een test op
  *                           rust(page), niet op een vaste tel; wat er nog zo
  *                           wacht mag alleen minder worden
+ *   AA privacy            -- elk adres dat het spel gebruikt staat ook op
+ *                           over/privacy.html, met dezelfde bewaartijd
  *
  * Draaien:
  *   npm run test:inhoud      (of: npm test voor alle suites)
@@ -1396,7 +1398,7 @@ zaak('V', () => {
   const { isNieuw, isTekst } = require('./emoji-tabel');
   const zonderOpm = t => t.replace(/<!--[\s\S]*?-->/g, '');
   const bronnen = [['index.html', zonderOpm(fs.readFileSync(path.join(WORTEL, 'index.html'), 'utf8'))],
-                   ['over/index.html', zonderOpm(fs.readFileSync(path.join(WORTEL, 'over', 'index.html'), 'utf8'))]];
+                   ...['over/index.html', 'over/privacy.html'].map(f => [f, zonderOpm(fs.readFileSync(path.join(WORTEL, f), 'utf8'))])];
   const reserve = app.EMOJI_RESERVE;
   check(reserve && Object.keys(reserve).length > 0, 'V · EMOJI_RESERVE komt mee uit de app', '');
   const oudGenoeg = Object.entries(reserve).filter(([, r]) => [...r].some(c => isNieuw(c.codePointAt(0))));
@@ -1527,6 +1529,43 @@ zaak('Y', () => {
   const stil = suites(WORTEL).flatMap(naam => fs.readFileSync(path.join(WORTEL, 'test', naam + '.test.js'), 'utf8').split('\n')
     .filter(r => /\.on\('pageerror'/.test(r) && !/PAGEERROR/.test(r)).map(r => naam + ': ' + r.trim()));
   check(!stil.length, "Y · een fout in de pagina heet in elke suite 'PAGEERROR ...'", stil.join(' | '));
+});
+
+/* ================= AA · Privacy ================= */
+/* De privacypagina is een belofte aan ouders, en een belofte veroudert stil: wie
+   een nieuwe dienst aansluit, denkt aan de code en niet aan die pagina. Daarom
+   hoort elk vreemd adres in wat we uitleveren bij een zin die daar echt staat.
+   Valt dit om: schrijf éérst op over/privacy.html wat er weggaat en hoe lang het
+   blijft, zet de datum onderaan bij, en zet het adres dan hier in de lijst. */
+const PRIVACY_ADRES = [
+  [/^static\.cloudflareinsights\.com$/, 'Dat telt Cloudflare voor ons'],
+  [/^rekensterren-fouten\./, 'Foutjes in het spel'],
+  [/^rekensterren-overzetten\./, 'Naar een ander toestel'],
+];
+zaak('AA', () => {
+  const lees = f => fs.readFileSync(path.join(WORTEL, f), 'utf8');
+  const kaal = t => t.replace(/<!--[\s\S]*?-->/g, '');
+  const tekst = kaal(lees('over/privacy.html'));
+  const eigen = /^(www\.)?rekensterren\.be$|^www\.w3\.org$/;   // w3.org is de naam van SVG, geen verzoek
+  const bronnen = ['index.html', 'over/index.html', 'over/privacy.html', 'sw.js'];
+  const adressen = new Set(bronnen.flatMap(f => [...kaal(lees(f)).matchAll(/(?:https?|wss?):\/\/([a-z0-9.-]+)/gi)].map(m => m[1].toLowerCase())));
+  const vreemd = [...adressen].filter(a => !eigen.test(a));
+  check(vreemd.length >= PRIVACY_ADRES.length, 'AA · de vreemde adressen worden gevonden', vreemd.join(', '));
+  const onbekend = vreemd.filter(a => !PRIVACY_ADRES.some(([re]) => re.test(a)));
+  check(!onbekend.length, 'AA · elk vreemd adres staat op de privacypagina', onbekend.join(', '));
+  PRIVACY_ADRES.forEach(([re, zin]) => check(tekst.includes(zin), `AA · de privacypagina zegt "${zin}"`, String(re)));
+  check(!/document\.cookie/.test(lees('index.html')), 'AA · "Geen cookies": het spel zet er geen', '');
+  check(/const OVERZET_MS = 15 \* 60 \* 1000;/.test(lees('worker/overzetten.js')) && /na een kwartier/.test(tekst),
+    'AA · "na een kwartier" is ook wat de Worker doet (OVERZET_MS)', '');
+  const mail = (lees('src/70-ouderdeel.js').match(/const MAIL_ADRES = '([^']+)'/) || [])[1];
+  check(mail && tekst.includes('mailto:' + mail), 'AA · hetzelfde mailadres als in Voor ouders', mail);
+  // de weg erheen, en in hetzelfde venster (zie zaak M)
+  const rij = (lees('index.html').match(/<a [^>]*id="set-privacy"[^>]*>/) || [''])[0];
+  check(/href="over\/privacy\.html\?van=ouders"/.test(rij) && !/target=/.test(rij), 'AA · Voor ouders linkt ernaar', rij);
+  check(/href="privacy\.html\?van=over"/.test(lees('over/index.html')), 'AA · en de over-pagina ook', '');
+  const refs = [...tekst.matchAll(/(?:src|href)="([^"]+)"|url\('([^']+)'\)/g)].map(m => m[1] || m[2]).filter(r => !/^(https?:|mailto:|#|data:)/.test(r));
+  const weg = refs.filter(r => !fs.existsSync(path.join(WORTEL, 'over', r.split(/[?#]/)[0])));
+  check(refs.length >= 3 && !weg.length, 'AA · en alles wat hij zelf aanwijst bestaat', weg.join(', '));
 });
 
 klaar();

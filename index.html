@@ -34048,6 +34048,9 @@ function overKaartHtml() {
       <a class="gear-item" id="set-mail" href="${mailAdres()}">
         <span class="gi-ico" aria-hidden="true">💬</span><span class="gi-label">Idee of foutje melden</span><span class="gi-pijl" aria-hidden="true">›</span>
       </a>
+      <a class="gear-item" id="set-privacy" href="over/privacy.html?van=ouders">
+        <span class="gi-ico" aria-hidden="true">🔒</span><span class="gi-label">Privacy</span><span class="gi-pijl" aria-hidden="true">›</span>
+      </a>
     </div>`;
 }
 
@@ -34072,6 +34075,7 @@ function mailAdres() {
 
 
 
+
 function naarOver(e) {
   if (navigator.onLine === false) {
     e.preventDefault();
@@ -34080,7 +34084,7 @@ function naarOver(e) {
   }
   save();
 
-  if (e.currentTarget && e.currentTarget.id === 'set-over') {
+  if (e.currentTarget && /^set-(over|privacy)$/.test(e.currentTarget.id)) {
     try { history.replaceState(history.state, '', location.href.split('#')[0] + '#ouders'); } catch (e2) { }
   }
 }
@@ -34771,6 +34775,7 @@ function bindSettings(p, s) {
   on('set-export', 'onclick', exportData);
   on('set-deel', 'onclick', deelOver);
   on('set-over', 'onclick', naarOver);
+  on('set-privacy', 'onclick', naarOver);
   on('set-import-file', 'onchange', e => {
     if (e.target.files[0]) importData(e.target.files[0]);
     e.target.value = '';

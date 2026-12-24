@@ -20,7 +20,8 @@
     - de stem                 speak in src/30-zintuigen.js: het toestel leest voor,
                               en sommige stemmen doen dat via internet
   Gaat er iets bij naar buiten, of blijft iets langer bewaard, pas dan éérst deze
-  pagina aan, met een nieuwe datum onderaan.
+  pagina aan, met een nieuwe datum onderaan. inhoud.test.js zaak AA valt om als
+  het spel een adres gebruikt dat hier niet staat.
 -->
 <style>
   @font-face {
@@ -118,13 +119,19 @@
   </section>
 </main>
 <script>
-  /* Terug: echt terug, naar de plek waar je was (zie index.html hiernaast).
-     Rechtstreeks geopend is er niets om naar terug te gaan: dan de link. */
-  document.getElementById('terug').addEventListener('click', function (e) {
-    if (!/[?&]van=/.test(location.search) || history.length < 2) return;
-    e.preventDefault();
-    history.back();
-  });
+  /* Terug: echt terug, naar de plek waar je was (zie index.html hiernaast): Voor
+     ouders (?van=ouders) of de over-pagina (?van=over). Rechtstreeks geopend is
+     er niets om naar terug te gaan: dan de link, naar de over-pagina. */
+  (function () {
+    var m = /[?&]van=(ouders|over)\b/.exec(location.search);
+    var terug = document.getElementById('terug');
+    if (m && m[1] === 'ouders') terug.href = '../index.html#ouders';
+    terug.addEventListener('click', function (e) {
+      if (!m || history.length < 2) return;
+      e.preventDefault();
+      history.back();
+    });
+  })();
 </script>
 </body>
 </html>

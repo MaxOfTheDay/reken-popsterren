@@ -167,6 +167,10 @@ geeft een foutmelding.
   het filmpje laadt pas bij afspelen, het deelbeeld heeft een volledig adres, het
   ouderdeel en de regel op het lege beginscherm linken ernaar (zonder `target`), `sw.js` laat `/over/`, `/promo/` en `.mp4` buiten de
   voorraad, en de filmpjes op de site zijn de lichte webversies (≤ 4,5 MB).
+- **privacy** (zaak AA) — elk vreemd adres in wat we uitleveren hoort bij een zin
+  op `over/privacy.html`, en "na een kwartier" is wat de Worker doet. Valt dit om,
+  schrijf dan eerst op die pagina wat er weggaat, en zet het adres daarna in
+  `PRIVACY_ADRES`.
 
 `kern`, `saves` en `kleedkamer` laden het spel met `alleenUitgebracht` (zie
 `test/app.js`): ze gaan over het spel zoals een kind het heeft. Een wereld die al

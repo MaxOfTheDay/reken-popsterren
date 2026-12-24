@@ -102,7 +102,7 @@ const RUST_MAG = {
   end: 'de pop knikt op het eindscherm',
   dress: 'de pop knikt in de spiegel van de kleedkamer',
 };
-const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|installeer|oz-|set-over|set-mail|over-hint|naarOver|app-knop|alsapp|speel-als|set-beginscherm/i;
+const NIET = /set-reset|set-delete|delete|wis|import|export|backup|deel|kopieer|installeer|oz-|set-over|set-privacy|set-mail|over-hint|naarOver|app-knop|alsapp|speel-als|set-beginscherm/i;
 
 /* ZAKEN=ABC draait alleen die zaken. De CI splitst robuust zo over twee jobs:
    het is de langste suite, en hij alleen bepaalde hoe lang elke PR wachtte.
