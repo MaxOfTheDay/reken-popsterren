@@ -75,7 +75,8 @@ function startLevel(lvl, eigenOvergang) {
         klaarBijStart: (p.readyTrophies || []).slice(),
         missShown: 0, chainShown: 0, missDirty: false, chainDirty: false, countGood: 0, countSeen: 0,
         nieuwRij: nieuwTeTonen[cur] || null,   // wat er nieuw is sinds de vorige show (zie vraagIsNieuw)
-        typ: count ? [] : themasAan(s).filter(k => typKlaar(p, k)),   // deze thema's eindigen met typen
+        zacht: !count && naPauze(p),   // eerste show na een pauze: begint met wat ze kende
+        typ: count || naPauze(p) ? [] : themasAan(s).filter(k => typKlaar(p, k)),   // deze thema's eindigen met typen
         vlot: [],        // per vraag: vlug geantwoord? -- zie rijVlot
         uitslag: [] };   // per vraag: 'goed' | 'hint' | 'mis' -- zie showBalk
   // De kop zegt hetzelfde als de kaart: welke wereld, en de hoeveelste show erin.
@@ -1140,7 +1141,7 @@ function antwoordGoed(q, p, btnEl) {
   p.stats.correct++;
   // enkel een directe treffer telt als "beheerst" -- en zet het onderhoudsinterval
   // van een al geleerde som verder vooruit (zie toLearned/bumpLearned)
-  if (firstTry && !q.terug) { decWeak(p, q); bumpLearned(p, q); }
+  if (firstTry && !q.terug) { decWeak(p, q); bumpLearned(p, q); onthoudFeit(p, q, true, fastEnough(G.mode, G.spot)); }
   let gain = 2;
   const spot = G.spot > 0 || G.spotStil;
   if (firstTry && spot) gain += 1;       // spotlight-bonus enkel bij directe treffer
@@ -1267,6 +1268,7 @@ function antwoordFout(q, p, val, btnEl) {
   if (!q.terug) {   // de misser van de eerste keer telt al (zie planTerug)
     updatePerf(p, false, false);
     telThema(p, false);
+    onthoudFeit(p, q, false);
     incWeak(p, q);                                // deze som vaker laten terugkomen
     demoteLearned(p, q);                          // stond hij in onderhoud? dan is hij weer zwak
   }
@@ -1840,6 +1842,7 @@ function stapSleutel(p) {
    vóór de show: de show die haar een stap verder brengt telde nog op de oude).
    p.stap = { id, n }: hoeveel van de laatste shows op deze stap gespeeld zijn. */
 function onthoudUitkomst(p, sterren, stap) {
+  p.laatst = dagNu();
   p.recent = (p.recent || []).concat(sterren).slice(-RECENT_N);
   if (stap == null) return;
   if (!p.stap || p.stap.id !== stap) p.stap = { id: stap, n: 0 };

@@ -2950,6 +2950,64 @@ function somInRij(getallen, e, r) {
   const vorig = LEERPAD.filter(x => x.soort === 'bereik' && x.bereik < r.bereik).reduce((m, x) => Math.max(m, x.bereik), 0);
   return top > vorig;
 }
+/* ---- Het geheugen per som ----------------------------------------------------
+   p.weak en p.learned kennen alleen sommen die ze ooit miste, en hun klok telt
+   vragen. Hier staat elke som die ze uit het hoofd hoort te kennen: plus en min
+   met delen tot en met tien, en de tafels. Per som { k, d, v }:
+     k  hoe vast hij zit, 0 tot FEIT_TOP: +1 als hij in één keer goed is op een
+        níéuwe dag, -2 bij een misser. Twintig keer op één middag is dus één
+        stap; vast zit hij pas als hij dagen later nog lukt
+     d  de dag van de laatste keer (dagNu)
+     v  1 als het die laatste keer vlug ging (fastEnough)
+   5 + 8 en 8 + 5 zijn dezelfde som; 13 − 5 en 13 − 8 ook, maar dat is een
+   andere dan de plussom: erbij weten is nog niet eraf weten. Zo zijn het er
+   hoogstens een paar honderd. In de opslag is elke som één getal (d, k en v achter
+   elkaar, zie feitLees), want dit gaat bij elk antwoord mee in save(). Sommen boven de twintig
+   staan er niet in: die rekent ze uit, met deze. */
+const FEIT_TOP = 5;
+const feitLees = n => ({ k: Math.min(FEIT_TOP, Math.floor(n / 10) % 10), d: Math.floor(n / 100), v: n % 10 ? 1 : 0 });
+const feitSchrijf = e => e.d * 100 + e.k * 10 + e.v;
+// De dag als doorlopend nummer, in haar eigen tijd: na middernacht is het een nieuwe dag.
+function dagNu() { const t = new Date(); return Math.floor((t - t.getTimezoneOffset() * 60000) / 86400000); }
+function feitVan(q) {
+  const m = q.kind === 'classic' && String(q.tmpl).match(/^(\d+) \S (\d+) = @$/);
+  if (!m) return null;
+  const erbij = q.op === '+' || q.op === 'x';
+  const delen = [erbij ? +m[1] : q.ans, +m[2]].sort((a, b) => a - b);
+  return delen[0] >= 1 && delen[1] <= 10 ? delen.join(q.op) : null;
+}
+function onthoudFeit(p, q, goed, vlug) {
+  const sleutel = feitVan(q);
+  if (!sleutel) return;
+  const e = feitLees(p.feiten[sleutel] || 0), dag = dagNu();
+  if (!goed) e.k = Math.max(0, e.k - 2);
+  else if (e.d !== dag || !e.k) e.k = Math.min(FEIT_TOP, e.k + 1);
+  e.d = dag; e.v = goed && vlug ? 1 : 0;
+  p.feiten[sleutel] = feitSchrijf(e);
+}
+/* EEN ZACHTE EERSTE SHOW NA EEN PAUZE. Na PAUZE_DAGEN zonder show is wat ze het
+   laatst leerde het eerst weg, en daar begon de show dan juist mee. Nu zijn de
+   eerste ZACHT_BEGIN vragen sommen die ze kende (het langst geleden eerst), en
+   komt de rest van die ene show vaker uit wat ze al kon (instErvoor). Ze ziet
+   er niets van, en er verandert niets aan haar rij: na die show is alles weer
+   gewoon. Wie elk weekend speelt haalt de grens niet. */
+const PAUZE_DAGEN = 10, ZACHT_BEGIN = 3, ZACHT_MAKKELIJK = 0.6;
+const naPauze = p => p.laatst != null && dagNu() - p.laatst >= PAUZE_DAGEN;
+// Een som die ze kende, de langst geledene eerst; alleen wat nu nog mag (pastNog).
+function pickBekend(p, s, mag) {
+  const tekens = { '+': '+', '-': '−', x: '×', ':': ':' };
+  for (const [sleutel, e] of Object.entries(p.feiten).map(([sleutel, n]) => [sleutel, feitLees(n)]).filter(f => f[1].k > 0).sort((a, b) => a[1].d - b[1].d || b[1].k - a[1].k)) {
+    const m = sleutel.match(/^(\d+)([+\-x:])(\d+)$/);
+    if (!m) continue;
+    const op = m[2], paar = [+m[1], +m[3]];
+    for (const [a, b] of Math.random() < 0.5 ? [paar, paar.slice().reverse()] : [paar.slice().reverse(), paar]) {
+      const som = op === '+' ? [a, b, a + b] : op === '-' ? [a + b, b, a] : op === 'x' ? [a, b, a * b] : [a * b, b, a];
+      const tmpl = `${som[0]} ${tekens[op]} ${b} = @`;
+      if (pastNog(tmpl, { ans: som[2], op }, s) && (!mag || mag(tmpl, sleutel))) return { tmpl, ans: som[2], op, kind: 'classic', brug: (op === '+' || op === '-') && overTiental(...som, op) };
+    }
+  }
+  return null;
+}
 // Een som die aan onderhoud toe is: het langst over tijd gaat voor. Alleen wat
 // met de instellingen van nu nog kan (pastNog).
 // mag (optioneel): zegt per sjabloon of hij nu terug mag komen (zie buildQuestion).
@@ -3001,10 +3059,16 @@ function buildQuestion(p, lvl, g) {
   // het thema van deze vraag (zie themaPlan), en zijn vraagmaker: haar rij op zijn ladder
   const k = g && g.themaPlan ? g.themaPlan[g.idx] : themasAan(p.settings)[0];
   let s = (g && g.insts && g.insts[k]) || themaInst(p, k);
-  const makkelijk = s.makkelijk && Math.random() < VAST_MAKKELIJK ? s.makkelijk : null;   // ze staat vast (zie instErvoor)
+  const zacht = g && g.zacht, begin = zacht && g.idx < ZACHT_BEGIN;   // de eerste show na een pauze (zie naPauze)
+  const lichter = s.makkelijk || (zacht && !zelfGekozen(p.settings) ? instErvoor(p, k, s) : null);
+  const makkelijk = lichter && (begin || Math.random() < (zacht ? ZACHT_MAKKELIJK : VAST_MAKKELIJK)) ? lichter : null;   // ze staat vast (zie instErvoor)
   // geld komt niet uit de zwakke sommen: dat zijn sommen, en een bedrag is elke keer andere munten
   if (PLAATJE.includes(s.thema)) return rijenVraag(makkelijk || s, net);
-  if (Math.random() < 0.35) {
+  if (begin) {
+    const bq = pickBekend(p, makkelijk || s, (t, sleutel) => mag(t) && mag(sleutel) && !p.weak[t]);
+    if (bq) { if (al) al.add(bq.tmpl).add(feitVan(bq)); return bq; }   // 3 + 4 geweest? dan niet ook nog 4 + 3
+  }
+  if (!begin && Math.random() < 0.35) {
     const wq = pickWeak(p, s, mag);
     if (wq) { if (al) al.add(wq.tmpl); return wq; }
   }

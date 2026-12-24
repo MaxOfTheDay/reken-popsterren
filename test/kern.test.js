@@ -2827,6 +2827,49 @@ zaak('LZ', () => {
   check(!app.run('laatPlaat')({ kind: 'missing', op: '+', tmpl: '8 + @ = 13', ans: 5 }), 'LZ · zoek het getal krijgt geen plaatje', '');
 });
 
+/* GF · Het geheugen per som (onthoudFeit) en de zachte eerste show na een pauze.
+   Vastzitten gaat per dag en niet per keer; en wie lang wegbleef begint met wat
+   ze kende. */
+zaak('GF', () => {
+  const { app, p } = verseSter('Geheugen');
+  let dag = 20000; app.__ctx.dagNu = () => dag;
+  const som = (tmpl, ans, op) => ({ tmpl, ans, op, kind: 'classic' });
+  const feit = app.run('feitVan'), onthoud = app.run('onthoudFeit'), lees = k => JSON.stringify(app.run('feitLees')(p.feiten[k] || 0));
+  const namen = [som('8 + 5 = @', 13, '+'), som('5 + 8 = @', 13, '+'), som('13 − 5 = @', 8, '-'), som('13 − 8 = @', 5, '-'), som('7 × 6 = @', 42, 'x'), som('42 : 6 = @', 7, ':'),
+    som('12 + 5 = @', 17, '+'), som('5 + 0 = @', 5, '+'), { ...som('8 + @ = 13', 5, '+'), kind: 'missing' }].map(q => feit(q)).join();
+  check(namen === '5+8,5+8,5-8,5-8,6x7,6:7,,,', 'GF · omgedraaide sommen zijn dezelfde, plus en min niet, en wat ze uitrekent staat er niet in', namen);
+  const q = som('8 + 5 = @', 13, '+');
+  for (let i = 0; i < 20; i++) onthoud(p, q, true, true);
+  const eenDag = lees('5+8');
+  dag++; onthoud(p, q, true, false); dag++; onthoud(p, q, true, true);
+  const drieDagen = lees('5+8');
+  onthoud(p, q, false);
+  check(eenDag === '{"k":1,"d":20000,"v":1}' && drieDagen === '{"k":3,"d":20002,"v":1}' && lees('5+8') === '{"k":1,"d":20002,"v":0}',
+    'GF · twintig keer op een dag is één stap, drie dagen zijn er drie, en een misser haalt er twee af', [eenDag, drieDagen, lees('5+8')].join(' '));
+  // de pauze
+  const pauze = d => { p.laatst = d; return app.run('naPauze')(p); };
+  check(!pauze(null) && !pauze(dag - 9) && pauze(dag - 10) && !pauze(dag + 400), 'GF · een pauze is tien dagen; wie nog nooit telde of een klok die terugsprong is er geen', '');
+  Object.assign(p.settings, { ops: ['+', '-'], max: 20 });
+  p.pad = { klaar: ['tot10', 'tot20'], rij: 'brug20', shows: 2, goed: 1, vragen: 6, reeks: [1, 1, 1, 1, 1, 1] };
+  p.feiten = { '2+3': 1990011, '3+4': 1980021, '2-5': 1995011, '7+8': 1900001, '99+99': 1000051, 'x': 5, '6x7': 1000051 };
+  p.weak = {};
+  const insts = { rekenen: app.themaInst(p, 'rekenen') }, delen = { zacht: [0, 0], gewoon: [0, 0] }, begin = new Set(), nieuw = app.run('vraagIsNieuw');
+  for (const soort of ['zacht', 'gewoon']) for (let i = 0; i < 400; i++) {
+    const g = { idx: 0, qs: [], herhaald: new Set(), themaPlan: Array(8).fill('rekenen'), insts, zacht: soort === 'zacht' };
+    for (; g.idx < 8; g.idx++) {
+      const v = g.qs[g.idx] = app.buildQuestion(p, 1, g);
+      if (soort === 'zacht' && g.idx < 3) begin.add(feit(v)); else if (g.idx >= 3) { delen[soort][0]++; if (nieuw(v, 'brug20')) delen[soort][1]++; }
+    }
+  }
+  const deel = s => delen[s][1] / delen[s][0];
+  check([...begin].sort().join() === '2+3,2-5,3+4', 'GF · na een pauze zijn de eerste drie sommen die ze kende, en alleen wat nu mag', [...begin].join());
+  check(deel('zacht') > 0.1 && deel('zacht') < deel('gewoon') * 0.7, 'GF · en de rest van die show is lichter, maar haar rij blijft erin', JSON.stringify([deel('zacht'), deel('gewoon')]));
+  // de opslag: oud erin, kapot eruit
+  p.feiten = { '5+8': 2000031, '2+3': 'stuk', '3+3': null }; p.laatst = 'x';
+  app.run('saveHerstel')(app.db); app.normalizeProfiles();
+  check(JSON.stringify(p.feiten) === '{"5+8":2000031}' && p.laatst === null, 'GF · wat kapot is gaat eruit, de rest blijft', JSON.stringify([p.feiten, p.laatst]));
+});
+
 /* RV · Een rij is pas gehaald met genoeg vragen van die rij (rijVerder). Shows
    alleen zeiden te weinig: met zes thema's aan kreeg een thema één vraag per
    show, en was een rij gehaald na twee of drie vragen. */
