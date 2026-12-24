@@ -2751,6 +2751,39 @@ zaak('KZ', () => {
   check(klein < 0.3, `KZ · zoek het getal tot 20: het ontbrekende getal is 1 tot 4 in ${Math.round(100 * klein)}% (eerst 45%)`, '');
 });
 
+/* LZ · Laat zien: het plaatje na een tweede misser klopt met de som. Een plaatje
+   met een stip te veel leert een kind iets fouts, dus elke som die eronder valt
+   wordt nageteld: niet de code nagerekend, maar de stippen in de tekening. */
+zaak('LZ', () => {
+  const { app } = verseSter('Laat');
+  const plaat = app.run('q => { const t = tienPlaatje(q); return t && tienSvg(q, t); }');
+  const som = (a, op, b) => ({ kind: 'classic', op, tmpl: `${a} ${op === '+' ? '+' : '−'} ${b} = @`, ans: op === '+' ? a + b : a - b });
+  const fout = []; let erbij = 0, eraf = 0;
+  for (let a = 1; a <= 20; a++) for (let b = 1; b <= 20; b++) for (const op of ['+', '-']) {
+    const q = som(a, op, b), over = op === '+' ? a < 10 && b < 10 && q.ans > 10 : a > 10 && a < 20 && b < 10 && q.ans > 0 && q.ans < 10;
+    const svg = q.ans > 0 ? plaat(q) : null;
+    if (!!svg !== over) { fout.push(`${q.tmpl} ${svg ? 'wel' : 'geen'} plaatje`); continue; }
+    if (!svg) continue;
+    const getal = (t, re) => +(t.match(re) || [0, 0])[1];
+    const stippen = (svg.match(/<circle [^>]*>/g) || []).map(t => ({ kl: t.match(/class="lz-stip ([^"]*)"/)[1],
+      x: getal(t, /cx="(\d+)"/) + getal(t, /--dx:(-?\d+)px/), y: getal(t, /cy="(\d+)"/) + getal(t, /--dy:(-?\d+)px/) }));
+    const echt = stippen.filter(c => !/leeg/.test(c.kl)), blijft = echt.filter(c => !/af/.test(c.kl));
+    const uniek = new Set(blijft.map(c => c.x + ',' + c.y)).size;
+    const vol = blijft.filter(c => c.x < 110).length;
+    if (op === '+') {
+      erbij++;
+      const spring = echt.filter(c => /spring/.test(c.kl)).length, goud = echt.filter(c => /goud/.test(c.kl)).length;
+      if (blijft.length !== q.ans || uniek !== q.ans || vol !== 10 || goud !== b || spring !== 10 - Math.max(a, b)) fout.push(q.tmpl);
+    } else {
+      eraf++;
+      const eerst = echt.filter(c => /eerst/.test(c.kl)).length;
+      if (echt.length !== a || blijft.length !== q.ans || uniek !== q.ans || echt.length - blijft.length !== b || eerst !== a - 10) fout.push(q.tmpl);
+    }
+  }
+  check(!fout.length && erbij === 36 && eraf === 36, `LZ · elk plaatje over het tiental telt na wat de som zegt (${erbij} erbij, ${eraf} eraf), en andere sommen krijgen er geen`, fout.slice(0, 6).join(' | '));
+  check(!app.run('tienPlaatje')({ kind: 'missing', op: '+', tmpl: '8 + @ = 13', ans: 5 }), 'LZ · zoek het getal krijgt geen plaatje', '');
+});
+
 /* RV · Een rij is pas gehaald met genoeg vragen van die rij (rijVerder). Shows
    alleen zeiden te weinig: met zes thema's aan kreeg een thema één vraag per
    show, en was een rij gehaald na twee of drie vragen. */

@@ -720,7 +720,38 @@
     animation: wijsIn var(--t-ja) var(--ease-plop) both;
   }
   @keyframes wijsIn { from { opacity: 0; transform: translateY(10px) scale(.7); } }
+  /* LAAT ZIEN: hoe je over het tiental gaat, na een tweede misser (zie laatZien).
+     Het plaatje staat op de rij van de foute knoppen, de goede knop eronder over
+     de volle breedte. Alles loopt af vanaf de klasse .laat; --laat-klaar is
+     wanneer het beeld stilstaat en de 👆 mag komen. */
+  .choices.laat { --laat-klaar: 2s; }
+  .choices.laat > .choice-btn:not(.good) { display: none; }
+  .choices.laat > .choice-btn.good { grid-column: 1 / -1; grid-row: 2; }
+  .choices.laat .wijs-hand { right: 10%; animation-delay: var(--laat-klaar); }
+  .laat-plaat { grid-column: 1 / -1; grid-row: 1; width: 100%; height: 100%; min-height: 0; overflow: visible; animation: lzKomt .22s ease-out both; }
+  .lz-vak { fill: rgba(255,255,255,.1); stroke: rgba(255,255,255,.62); stroke-width: 1; }
+  .lz-vol { fill: none; stroke: var(--gold-accent); stroke-width: 2.6; opacity: 0; animation: lzKomt .2s ease-out 1.5s forwards; }
+  .lz-stip { fill: var(--lavender-vul); animation: lzKomt .24s ease-out .15s both; }
+  .lz-stip.goud { fill: var(--gold-accent); }
+  .lz-stip.tweede { animation-delay: .4s; }
+  .lz-stip.spring { transform: translate(var(--dx), var(--dy)); animation: lzKomt .24s ease-out .4s both, lzSpring .5s ease-in-out calc(.9s + var(--n) * .1s) backwards; }
+  .lz-stip.af { opacity: 0; animation: lzAf .55s ease-in 1.45s both; }
+  .lz-stip.af.eerst { animation-delay: .65s; }
+  .lz-stip.leeg { fill: none; stroke: var(--gold-accent); stroke-width: 1.4; opacity: .75; animation: lzRing .2s ease-out 1.95s both; }
+  .lz-stip.leeg.eerst { animation-delay: 1.15s; }
+  .laat-plaat.eraf .lz-vol { animation: lzTien .9s ease-out 1.1s; }
+  .lz-getal { color: var(--gold-cta-shadow); transition: color .3s; }
+  .av-blik { transition: transform .3s ease-out; }
+  .kijkt-mee .av-blik { transform: translateY(4px); }
+  @keyframes lzKomt { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes lzRing { from { opacity: 0; } }
+  @keyframes lzSpring { from { transform: none; } 50% { transform: translate(calc(var(--dx) * .5), calc(var(--dy) * .5 - 9px)); } }
+  @keyframes lzAf { from { opacity: 1; fill: var(--lavender-vul); } 45% { opacity: 1; fill: var(--gold-accent); transform: none; } to { opacity: 0; fill: var(--gold-accent); transform: translateY(-12px); } }
+  @keyframes lzTien { 25%, 60% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) {
+    .laat-plaat, .lz-stip, .lz-vol, .laat-plaat.eraf .lz-vol { animation: none; }
+    .laat-plaat.erbij .lz-vol { opacity: 1; }
+    .av-blik { transition: none; }
     .choice-btn.good, .count-tile.good, :is(.choice-btn, .count-tile).good.kijk-hier, .tap-obj.kijk-hier .cg-obj, .wijs-hand { animation: none; }
     .choice-btn.good::before, .count-tile.good::before { display: none; }
   }

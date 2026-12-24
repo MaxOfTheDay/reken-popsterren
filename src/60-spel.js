@@ -197,6 +197,7 @@ function renderQuestion() {
   G.input = '';
   G.lock = false;
   G.retried = false;
+  $('game-avatar-inner').classList.remove('kijkt-mee');   // zie laatZien
   // tikken op de lijn: liggend krijgt de lijn de brede plek (zie "NAAST ELKAAR" in 50-zaal).
   // Vóór drawQuestion: de kaart meet zijn maat op de breedte die hij nu krijgt.
   $('answer-area').parentNode.classList.toggle('lijn-tik', !!q.tik);
@@ -1363,13 +1364,86 @@ function tweedeMisser(q, p, btnEl) {
     // losse kaart ernaast. Die kaart zegt dan alleen nog hoe je verder komt.
     somVult(q, null, true);
   }, motionOff() ? 0 : ONTHUL);
-  setTimeout(() => { if (G === g) toonVerder(G.mode === 'kies' ? goedeKnop(q, '.choice-btn') : null); }, motionOff() ? 0 : VERDER_NA);
+  setTimeout(() => {
+    if (G !== g) return;
+    const goed = G.mode === 'kies' ? goedeKnop(q, '.choice-btn') : null;
+    if (goed) laatZien(q, goed);
+    toonVerder(goed);
+  }, motionOff() ? 0 : VERDER_NA);
 }
 // de knop met het goede antwoord, als die er staat (kiezen, of een teltegel)
 function goedeKnop(q, soort) {
   return [...document.querySelectorAll('#answer-area ' + soort)].find(b => parseInt(b.dataset.v, 10) === q.ans) || null;
 }
 const ONTHUL = 300, VERDER_NA = 600;
+/* ---- Laat zien: hoe je over het tiental gaat ---------------------------------
+   Na een tweede misser stond er wát het was (13), en niet hóe. Wie 8 + 5 nog niet
+   kan, had daar niets aan. Dus komt er op de plek van de foute knoppen een
+   plaatje van de manier, zonder woord en zonder stem:
+     8 + 5    twee tienramen; er springen er twee over, en het eerste is vol
+     13 − 5   eerst de drie die los staan weg (dan is het precies tien), dan nog twee
+   De gouden stippen zijn het gouden getal in de som. Het grootste getal staat in
+   het eerste raam: 4 + 9 maak je tien vanaf de 9.
+
+   ZE HOEFT NIET TE WACHTEN: de goede knop staat er al en doet het al, alleen de
+   👆 komt pas als het plaatje klaar is (--laat-klaar). Daarom loopt alles in de
+   CSS, op vertragingen vanaf één klasse: er is geen klok die nog kan aflopen als
+   de volgende vraag er al staat. Wie geen beweging wil, ziet het eindbeeld.
+
+   Na de EERSTE misser komt dit niet: dan mag ze het nog zelf vinden.
+   Alleen sommen over het eerste tiental, met twee getallen onder de tien (bij
+   min: het getal dat eraf gaat en wat er overblijft). 27 + 5 past niet in twee
+   ramen. Geeft { groot, klein, over } of null; over = hoeveel er nodig zijn om
+   tien te maken, of bij min hoeveel er boven de tien staan. */
+function tienPlaatje(q) {
+  if (q.kind !== 'classic' || (q.op !== '+' && q.op !== '-')) return null;
+  const [a, b] = (q.tmpl.match(/\d+/g) || []).map(Number);
+  if (q.op === '+') return a < 10 && b < 10 && a + b > 10 ? { groot: Math.max(a, b), klein: Math.min(a, b), over: 10 - Math.max(a, b), goudGroot: b > a } : null;
+  return a > 10 && a < 20 && b < 10 && q.ans < 10 ? { groot: a, klein: b, over: a - 10 } : null;
+}
+// Het plaatje: twee tienramen naast elkaar, elk vakje 20 eenheden. Plek i is 0 tot 19.
+function tienSvg(q, t) {
+  const plek = i => [(i > 9 ? 121 : 1) + (i % 5) * 20 + 10, 1 + (Math.floor(i / 5) % 2) * 20 + 10];
+  const stip = (i, kl, stijl) => { const [x, y] = plek(i); return `<circle class="lz-stip ${kl}" cx="${x}" cy="${y}" r="7.4"${stijl ? ` style="${stijl}"` : ''}/>`; };
+  let s = '';
+  for (let i = 0; i < 20; i++) { const [x, y] = plek(i); s += `<rect class="lz-vak" x="${x - 10}" y="${y - 10}" width="20" height="20"/>`; }
+  s += '<rect class="lz-vol" x="1" y="1" width="100" height="40" rx="3"/>';
+  if (q.op === '+') {
+    for (let i = 0; i < t.groot; i++) s += stip(i, t.goudGroot ? 'goud' : '');
+    for (let i = 0; i < t.klein; i++) {
+      const spring = i - (t.klein - t.over);   // de laatste springen, zo blijft wat overblijft vooraan staan
+      const kl = 'tweede' + (t.goudGroot ? '' : ' goud');
+      if (spring < 0) { s += stip(10 + i, kl); continue; }
+      const [x, y] = plek(10 + i), [nx, ny] = plek(t.groot + spring);
+      s += stip(10 + i, kl + ' spring', `--dx:${nx - x}px;--dy:${ny - y}px;--n:${spring}`);
+    }
+  } else {
+    for (let i = 0; i < t.groot; i++) {
+      const af = i >= 10 ? ' af eerst' : i >= q.ans ? ' af' : '';
+      if (af) s += stip(i, 'leeg' + af);   // wat eraf ging blijft als ring staan: zo zie je achteraf nog 3 en 2
+      s += stip(i, af.trim());
+    }
+  }
+  return `<svg class="laat-plaat ${q.op === '+' ? 'erbij' : 'eraf'}" viewBox="0 0 222 42" aria-hidden="true">${s}</svg>`;
+}
+/* Eerst meten, dan schrijven. Het vak houdt zijn hoogte (de twee rijen knoppen
+   krijgen hun maat vast mee), dus er verspringt niets; staat er maar één rij
+   knoppen, dan is er geen plek en blijft het bij het antwoord. */
+function laatZien(q, goed) {
+  const t = tienPlaatje(q), rij = goed.parentNode;
+  if (!t || !rij.classList.contains('choices')) return;
+  const h = goed.offsetHeight, hoog = rij.offsetHeight;
+  if (hoog < h * 1.8) return;
+  rij.style.gridTemplateRows = `${h}px ${h}px`;
+  rij.insertAdjacentHTML('afterbegin', tienSvg(q, t));
+  rij.classList.add('laat');
+  const eerst = $('question-text').firstChild;   // "8 + 5 = ": het tweede getal wordt goud
+  if (eerst && eerst.nodeType === 3) {
+    const m = eerst.textContent.match(/^(\d+ \S )(\d+)(.*)$/);
+    if (m) { const g = document.createElement('span'); g.className = 'lz-getal'; g.textContent = m[2]; eerst.replaceWith(m[1], g, m[3]); }
+  }
+  $('game-avatar-inner').classList.add('kijkt-mee');
+}
 /* "Verder", zonder één woord. Na een tweede misser wacht de show op een tik
    (overal op het scherm, zie .tap-veil), en de kaart bovenin zegt alleen nog
    dát: een wijzende hand, groot. In de rekenmodus stond er "tik om verder te
