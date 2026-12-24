@@ -75,6 +75,7 @@ function startLevel(lvl, eigenOvergang) {
         klaarBijStart: (p.readyTrophies || []).slice(),
         missShown: 0, chainShown: 0, missDirty: false, chainDirty: false, countGood: 0, countSeen: 0,
         nieuwRij: nieuwTeTonen[cur] || null,   // wat er nieuw is sinds de vorige show (zie vraagIsNieuw)
+        vlot: [],        // per vraag: vlug geantwoord? -- zie rijVlot
         uitslag: [] };   // per vraag: 'goed' | 'hint' | 'mis' -- zie showBalk
   // De kop zegt hetzelfde als de kaart: welke wereld, en de hoeveelste show erin.
   // Hiervoor stond hier de stad uit CITIES -- dan wees de kaart je IJswereld binnen
@@ -1137,6 +1138,7 @@ function antwoordGoed(q, p, btnEl) {
   G.earned += gain;
   p.diamonds += gain;
   G.uitslag[G.idx] = firstTry ? 'goed' : 'hint';
+  G.vlot[G.idx] = fastEnough(G.mode, G.spot);
   // Stille publieksteller (geen meter meer op het scherm, zie startLevel): hoe béter
   // je speelt, hoe sneller hij volloopt. Vol = applaus, met bonusdiamanten.
   let fanMul = 1;
@@ -1819,8 +1821,8 @@ function rondShowAf(success) {
      van die rij (rijAntwoorden, zie rijVerder). Schoof ze door, dan is dit haar nieuwe
      rij -- rekenen eerst, want daar staat er maar één op het eindscherm. */
   const thema = k => !G.count && !vrij && G.themaPlan.includes(k);
-  const plusMinRij = thema('rekenen') && padNa(p, success ? themaSterren(G, 'rekenen') : 0, rijAntwoorden(G, 'rekenen', padNu(p))) ? padNu(p) : null;
-  const ladderRij = Object.keys(LADDERS).map(k => thema(k) && ladderNa(p, k, success ? themaSterren(G, k) : 0, rijAntwoorden(G, k, ladderNu(p, k))) ? ladderNu(p, k) : null);
+  const plusMinRij = thema('rekenen') && padNa(p, success ? themaSterren(G, 'rekenen') : 0, rijAntwoorden(G, 'rekenen', padNu(p)), rijVlot(G, 'rekenen', padNu(p))) ? padNu(p) : null;
+  const ladderRij = Object.keys(LADDERS).map(k => thema(k) && ladderNa(p, k, success ? themaSterren(G, k) : 0, rijAntwoorden(G, k, ladderNu(p, k)), rijVlot(G, k, ladderNu(p, k))) ? ladderNu(p, k) : null);
   const nieuweRij = [plusMinRij, ...ladderRij].find(Boolean) || null;
   // Wat er van de stille publieksteller overblijft telt altijd mee: +1 💎 per volle
   // 25%, zodat inspanning ook loont als het applaus (100%) net niet gehaald is.

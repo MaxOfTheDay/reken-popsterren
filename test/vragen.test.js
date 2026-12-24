@@ -427,8 +427,8 @@ zaak('E', () => {
   const plusMis = speciaal(Array.from({ length: 16 }, () => speel(1, (i, q) => (q.kind === 'classic' ? 2 : 0))));
   check(plusMis.slice(-8).every(n => !n), 'E · en gaat plus zelf niet meer, dan geen enkele', plusMis.join(''));
   nieuw(app, { ops: ['+'], max: 20 }, p => { Object.assign(p.settings, metMin); p.pad = { klaar: app.LEERPAD.map(r => r.id) }; });
-  let beurt = 0;
-  const half = speciaal(Array.from({ length: 20 }, () => speel(1, (i, q) => (!q.terug && ++beurt % 2 === 0 ? 1 : 0))));
+  // elke som pas bij de tweede keer goed. Om en om missen zat precies op de grens van opMastered: dan hing het van het toeval af
+  const half = speciaal(Array.from({ length: 20 }, () => speel(1, (i, q) => (q.terug ? 0 : 1))));
   check(half.every(n => !n), 'E · wie plus nog niet echt kent, krijgt ze niet', half.join(''));
 
   // drie getallen: mist ze die telkens, dan blijven ze een tijd weg

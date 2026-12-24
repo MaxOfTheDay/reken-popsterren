@@ -770,31 +770,20 @@ function ladderStap(p, k) {
   const nu = ladderRijen(p.settings, k).rijen[L.idx[nuId]];
   return { naam: nu.naam, vb: nu.vb, deel: rijDeel(p[L.stand] && p[L.stand].rij === nuId ? p[L.stand] : null) };
 }
-/* HOE VER OP DEZE RIJ, van 0 tot 1: hoe ver ze is op de weg waarlangs ze hoe
-   dan ook verder gaat ("toch", zie rijVerder). Dat zijn PAD_MAX_SHOWS goede
-   shows (t.shows telt alleen shows met PAD_TELT sterren of meer) én genoeg
-   vragen van die rij: PAD_MAX_VRAGEN, of anders het dubbele aantal shows. Dat
-   tweede telt bij een mix: staan er vier thema's aan, dan krijgt een thema
-   maar een paar vragen per show, en duurt het langer dan acht shows. Zonder
-   die vragen stond het vol terwijl ze nog bleef.
-   Ze kan eerder verder (twee keer drie sterren op rij, zie rijVerder); dan
-   begint ze leeg op de volgende rij. Bewust níet de drie-sterrenreeks (t.goed):
-   die gaat na één mindere show terug naar nul, en iets wat leegloopt leest een
-   ouder als achteruitgang. */
+/* HOE VER OP DEZE RIJ, van 0 tot 1: hoeveel ze er al op oefende, in goede shows
+   (t.shows telt alleen shows met PAD_TELT sterren of meer) en in vragen van de
+   rij zelf -- dat tweede telt bij een mix, waar een thema maar een paar vragen
+   per show krijgt. Nooit helemaal vol zolang ze er staat: vol leest als "klaar",
+   en of ze verder mag hangt af van of het lukt (zie rijVerder), niet van hoe
+   lang ze al bezig is.
+   Bewust níet de drie-sterrenreeks (t.goed): die gaat na één mindere show terug
+   naar nul, en iets wat leegloopt leest een ouder als achteruitgang. */
+const RIJ_BIJNA = 0.9;
 const rijDeel = t => {
   if (!t) return 0;
   const shows = t.shows || 0, vragen = t.vragen || 0;
-  return Math.min(1, shows / PAD_MAX_SHOWS, Math.max(vragen / PAD_MAX_VRAGEN, shows / (2 * PAD_MAX_SHOWS)));
+  return Math.min(RIJ_BIJNA, shows / PAD_MAX_SHOWS, Math.max(vragen / PAD_REEKS, shows / (2 * PAD_MAX_SHOWS)));
 };
-/* Hoeveel shows nog, langs diezelfde weg: wat er aan shows ontbreekt, of aan
-   vragen in het tempo waarin ze er tot nu toe per show kreeg. Een schatting
-   bij een mix, maar nooit minder dan het echte minimum. */
-function showsNog(t) {
-  const shows = (t && t.shows) || 0, vragen = (t && t.vragen) || 0;
-  const perShow = shows ? vragen / shows : 0;
-  const voorVragen = vragen >= PAD_MAX_VRAGEN ? 0 : perShow ? Math.ceil((PAD_MAX_VRAGEN - vragen) / perShow) : 0;
-  return Math.max(1, PAD_MAX_SHOWS - shows, Math.min(voorVragen, 2 * PAD_MAX_SHOWS - shows));
-}
 /* Haar rij loopt van links vol (zie .fl-rij.hier in het stijlblad): de stand
    gaat mee als --vul. Eén plek die dat doet, voor de dichte en de open kaart. */
 const metVul = (rij, deel) => rij.replace(/class="(chip )?fl-rij/, m => `style="--vul:${Math.round(100 * Math.min(1, Math.max(0, deel || 0)))}%" ${m}`);
@@ -932,7 +921,7 @@ function rekenLadderHtml(p) {
       rijen.push(flRij(' hier niveau-bezig', flAva(p), 'Alles door elkaar', tip));
     } else {
       const nu = stapNu(p);
-      rijen.push(...hierMetUitleg(metVul(flRij(' hier niveau-bezig', flAva(p), nu.naam, tip || flVb(nu.vb)), tip ? 1 : nu.deel), 'rekenen', p.pad && p.pad.rij === nuId ? p.pad : null));
+      rijen.push(...hierMetUitleg(metVul(flRij(' hier niveau-bezig', flAva(p), nu.naam, tip || flVb(nu.vb)), tip ? 1 : nu.deel), p, 'rekenen'));
       rijen.push(...vgKort(alle.slice(nr + 1).map((r, i) => flRij(` later${r.uit ? ' overgeslagen' : ''}`, nr + 2 + i, r.naam, flVb(r.vb))), 'stap', 'stappen'));
     }
   }
@@ -953,32 +942,30 @@ function themaLadderHtml(p, k) {
   if (nuId === 'alles') uit.push(flRij(' hier niveau-bezig', flAva(p), L.eind, ''));
   else {
     const nu = ladderStap(p, k);
-    uit.push(...hierMetUitleg(metVul(flRij(' hier niveau-bezig', flAva(p), nu.naam, flVb(nu.vb)), nu.deel), k, p[L.stand] && p[L.stand].rij === nuId ? p[L.stand] : null));
+    uit.push(...hierMetUitleg(metVul(flRij(' hier niveau-bezig', flAva(p), nu.naam, flVb(nu.vb)), nu.deel), p, k));
     uit.push(...vgKort(speel.slice(nr + 1).map((r, i) => flRij(' later', nr + 2 + i, r.naam, flVb(r.vb))), 'stap', 'stappen'));
   }
   return `<div class="fase-ladder vg-ladder">${uit.join('')}</div>`;
 }
-/* WAT HAAR VOLLE RIJ ZEGT. Een tik op haar stap zet er één regel onder: hoeveel
-   topshows (drie sterren) op rij ze nog nodig heeft, of hoeveel shows het
-   hoogstens nog duurt (showsNog) -- de twee wegen van rijVerder. Haar rij
-   vult zich langs de tweede (zie rijDeel). Bewust één regel: de volgende stap staat er al net
-   onder, en een balkje of een kop erbij herhaalde wat je al zag. Het rekent
-   de eis van PAD_MIN_SHOWS en de reeks losse vragen niet mee; die houden haar
-   zelden langer op dan de twee topshows, en een regel die ze allemaal noemt
-   leest niemand.
-   t: haar stand op deze rij (p.pad of p[L.stand]), of null als ze er net is.
-   Tellen heeft dit niet: daar vult haar rij met de stapjes binnen een fase,
-   en die zijn voor een ouder geen eenheid. */
-function vgUitleg(t) {
-  const top = Math.max(0, PAD_GOED - ((t && t.goed) || 0));
-  const shows = showsNog(t);
-  return `<div class="vg-uitleg">Door na ${top} ${mv(top, 'show', 'shows')} foutloos${top > 1 ? ' op rij' : ''} · uiterlijk na ${shows}</div>`;
+/* WAT HAAR VOLLE RIJ ZEGT. Een tik op haar stap zet er één regel onder: wanneer
+   ze verder gaat (zie rijVerder). Bewust één regel en geen aantallen: hoeveel
+   shows het nog duurt weet niemand, want dat hangt af van of het lukt.
+   STAAT ZE VAST (rijVast), dan staat er een regel zonder dat iemand tikt: "Nog
+   even oefenen". Dat is het enige wat een ouder hier uit zichzelf moet lezen --
+   zonder die regel stond ze weken op dezelfde rij en zei niets waarom. Geen
+   label en geen kleur: er is niets mis, en er is niets te doen.
+   k: het thema. Tellen heeft dit niet: daar vult haar rij met de stapjes binnen
+   een fase, en die zijn voor een ouder geen eenheid. */
+function vgUitleg(p, k) {
+  if (!rijVast(rijStand(p, k))) return '<div class="vg-uitleg">Door zodra de nieuwe sommen lukken</div>';
+  return `<div class="vg-uitleg">Nog even oefenen${themaInst(p, k).makkelijk ? ' · met meer bekende vragen' : ''}</div>`;
 }
-// Haar rij als knop die de uitleg aan en uit zet, met de uitleg eronder als die open staat.
-function hierMetUitleg(rij, k, t) {
-  const open = setUitleg === k;
-  return [rij.replace('<div ', `<div role="button" tabindex="0" aria-expanded="${open}" data-uitleg="${k}" `).replace('class="fl-rij', `class="fl-rij${open ? ' uitleg-open' : ''}`)]
-    .concat(open ? vgUitleg(t) : []);
+// Haar rij als knop die de uitleg aan en uit zet, met de uitleg eronder als die open staat (of als ze vast staat: dan altijd).
+function hierMetUitleg(rij, p, k) {
+  const vast = rijVast(rijStand(p, k)), open = vast || setUitleg === k;
+  const uit = rij.replace('class="fl-rij', `class="fl-rij${open ? ' uitleg-open' : ''}`);
+  return (vast ? [uit] : [uit.replace('<div ', `<div role="button" tabindex="0" aria-expanded="${open}" data-uitleg="${k}" `)])
+    .concat(open ? vgUitleg(p, k) : []);
 }
 /* LASTIGE SOMMEN, onderaan het thema waar ze bij horen: + en − bij Rekenen,
    × en ÷ bij Tafels. Het spel oefent er extra op (p.weak). Hoogstens twee, en

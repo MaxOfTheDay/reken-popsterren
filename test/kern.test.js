@@ -2074,21 +2074,17 @@ zaak('ZH', () => {
     'ZH · op de themakaart geen label en geen balkje: alleen haar rij loopt vol', '');
   // haar rij loopt alleen vol: een mindere show maakt hem niet leger (rijDeel leest shows en vragen, niet de reeks)
   const deel = t => app.run('rijDeel')(t);
-  check(deel({ shows: 2, goed: 2, vragen: 12 }) === deel({ shows: 2, goed: 0, vragen: 12 }) && deel({ shows: 3, goed: 0, vragen: 18 }) > deel({ shows: 2, goed: 2, vragen: 12 })
-    && deel({ shows: 99, vragen: 99 }) === 1,
+  check(deel({ shows: 2, goed: 2, vragen: 12 }) === deel({ shows: 2, goed: 0, vragen: 12 }) && deel({ shows: 3, goed: 0, vragen: 18 }) > deel({ shows: 2, goed: 2, vragen: 12 }),
     'ZH · de volle rij telt goede shows op deze rij, niet de drie-sterrenreeks', '');
-  /* Bij een mix krijgt een thema maar een paar vragen per show, en gaat ze na
-     acht shows nog niet door (rijVerder: ook PAD_MAX_VRAGEN). Dan mag de rij
-     niet vol staan; en "nog N shows" telt dat mee. Op de grens zelf is hij wél
-     vol, en dan zegt rijVerder ook dat ze verder mag. */
-  check(deel({ shows: 8, vragen: 8 }) < 1 && deel({ shows: 8, vragen: 16 }) === 1 && deel({ shows: 16, vragen: 8 }) === 1,
-    'ZH · bij weinig vragen per show staat de rij na acht shows nog niet vol', JSON.stringify([deel({ shows: 8, vragen: 8 })]));
-  const rv = t => app.run('rijVerder')(Object.assign({ goed: 0, reeks: [1, 0, 1, 0, 1, 0] }, t), 2, []);
-  check(!rv({ shows: 7, vragen: 8 }) && rv({ shows: 7, vragen: 16 }) && rv({ shows: 15, vragen: 8 }),
-    'ZH · (en dat is ook wat rijVerder doet: de rij is vol precies als ze verder mag)', '');
-  const nog = t => app.run('showsNog')(t);
-  check(nog({ shows: 3, vragen: 15 }) === 5 && nog({ shows: 4, vragen: 4 }) === 12 && nog(null) === 8,
-    'ZH · nog N shows: wat er aan shows ontbreekt, of aan vragen in haar tempo', JSON.stringify([nog({ shows: 3, vragen: 15 }), nog({ shows: 4, vragen: 4 }), nog(null)]));
+  // vol leest als "klaar": zolang ze er staat is de rij dat nooit
+  check(deel({ shows: 99, vragen: 99 }) < 1 && deel({ shows: 8, vragen: 4 }) < deel({ shows: 8, vragen: 40 }),
+    'ZH · haar rij staat nooit helemaal vol zolang ze er staat', JSON.stringify([deel({ shows: 99, vragen: 99 })]));
+  // staat ze vast, dan staat dat er uit zichzelf; anders pas na een tik
+  p.pad = { klaar: ['tot10', 'tot20'], rij: 'brug20', shows: 9, goed: 0, vragen: 36, reeks: [1, 0, 0, 1, 0, 1, 0, 1, 0, 0] };
+  const vast = app.run('rekenLadderHtml(db.profiles.p1)');
+  p.pad.reeks = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0];
+  check(/Nog even oefenen/.test(vast) && !/data-uitleg/.test(vast) && !/vg-uitleg/.test(app.run('rekenLadderHtml(db.profiles.p1)')),
+    'ZH · staat ze vast op haar rij, dan leest de ouder "Nog even oefenen"', (vast.match(/vg-uitleg.*?<\/div>/) || [''])[0]);
   p.settings.track = 'count';
   p.countTrack = { stage: 4, rung: 0, streak: 0, seen: 0, acc: 0.5 };
   const tel = app.run('rekenLadderHtml(db.profiles.p1)');
@@ -2767,17 +2763,46 @@ zaak('RV', () => {
   check(nu() === 'morgen', 'RV · drie goede shows met elk één vraag van de rij: nog niet gehaald', nu());
   let shows = 3;
   while (nu() === 'morgen' && shows < 40) { app.ladderNa(p, 'kalender', 3, [true]); shows++; }
-  check(shows === app.PAD_MIN_VRAGEN, `RV · gehaald na ${app.PAD_MIN_VRAGEN} goede vragen van de rij (${shows} shows)`, String(shows));
-  // twee missers in de laatste zes: wacht; de weg "toch" komt na genoeg vragen
+  check(shows === app.PAD_REEKS, `RV · gehaald na ${app.PAD_REEKS} goede vragen van de rij (${shows} shows)`, String(shows));
+  // één op drie mis: hij wacht, hoe lang ze er ook op staat en hoe goed de rest van de show ook gaat
   const q = verseSter('Mis'), mp = q.p; q.app.themaZet(mp.settings, 'kalender', true);
-  for (let i = 0; i < 12; i++) q.app.ladderNa(mp, 'kalender', 3, [i % 3 !== 0]);
-  check(q.app.ladderNu(mp, 'kalender') === 'morgen', 'RV · één op drie mis in de vragen van de rij: nog niet gehaald, ook niet na twaalf shows', JSON.stringify(mp.kalender));
-  for (let i = 0; i < 6; i++) q.app.ladderNa(mp, 'kalender', 2, [i % 3 !== 0]);
-  check(q.app.ladderNu(mp, 'kalender') === 'seizoen', `RV · maar na ${q.app.PAD_MAX_VRAGEN} vragen en ${q.app.PAD_MAX_SHOWS} shows toch verder`, JSON.stringify(mp.kalender));
-  // met alleen rekenen (acht vragen per show) verandert er niets: drie shows, de laatste twee foutloos
+  for (let i = 0; i < 60; i++) q.app.ladderNa(mp, 'kalender', 3, [i % 3 !== 0]);
+  check(q.app.ladderNu(mp, 'kalender') === 'morgen' && q.app.rijVast(mp.kalender), 'RV · één op drie mis in de vragen van de rij: nooit "toch verder", ook niet na zestig shows', JSON.stringify(mp.kalender));
+  // en zodra het lukt gaat ze door, ook zonder drie sterren
+  for (let i = 0; i < app.PAD_REEKS; i++) q.app.ladderNa(mp, 'kalender', 2, [true]);
+  check(q.app.ladderNu(mp, 'kalender') === 'seizoen', `RV · en zodra ${app.PAD_REEKS - app.PAD_MIS} van de ${app.PAD_REEKS} lukken: verder`, JSON.stringify(mp.kalender));
+  // de rij gaf haar geen vragen: dan valt er niets te wachten
+  const l = verseSter('Leeg'), lp = l.p;
+  for (let i = 0; i < 2 * app.PAD_MAX_SHOWS; i++) l.app.padNa(lp, 2, []);
+  check(l.app.padNu(lp) === 'tot20', 'RV · kreeg ze de vragen van de rij nooit, dan gaat ze na dubbel zoveel shows toch door', JSON.stringify(lp.pad));
+  // met alleen rekenen (vijf van de rij per show): drie shows, de laatste twee foutloos
   const r = verseSter('Reken'), rp = r.p;
   [3, 3, 3].forEach(() => r.app.padNa(rp, 3, Array(5).fill(true)));
   check(r.app.padNu(rp) === 'tot20', 'RV · alleen rekenen: na drie foutloze shows door, zoals altijd', r.app.padNu(rp));
+  // het snelle pad: één show foutloos en vlug, maar niet als er op deze rij al iets misging
+  r.app.padNa(rp, 3, [true, true, true], true);
+  const naVlot = r.app.padNu(rp);
+  r.app.padNa(rp, 2, [true, false, true], false); r.app.padNa(rp, 3, [true, true, true], true);
+  check(naVlot === 'brug20' && r.app.padNu(rp) === 'brug20', 'RV · één show foutloos en vlug is genoeg, tenzij ze op die rij al iets miste', `${naVlot} ${r.app.padNu(rp)}`);
+  const vlug = (uitslag, vlot, plan) => r.app.rijVlot({ uitslag, vlot, themaPlan: plan, qs: uitslag.map(() => ({ kind: 'classic', op: '+', tmpl: '8 + 5 = @', ans: 13, brug: true })) }, 'rekenen', 'brug20');
+  const G4 = Array(4).fill('goed'), V4 = Array(4).fill(true);
+  check(vlug(G4, V4) && vlug(G4, [true, false, true, true]) && !vlug(G4, [true, false, false, true])
+    && !vlug(['goed', 'hint', 'goed', 'goed'], V4) && !vlug(G4, V4, ['rekenen', 'rekenen', 'tafels', 'tafels']),
+    'RV · vlot = alles in één keer goed, hoogstens één keer traag, en genoeg vragen van de rij', '');
+  // vast: een deel van de vragen komt van de rijen ervoor; op de eerste rij is er niets ervoor
+  const vp = verseSter('Vast'), v = vp.p, stand = rij => ({ rij, shows: 9, goed: 0, vragen: 40, reeks: [1, 0, 0, 1, 0, 1, 0, 1, 0, 0] });
+  v.pad = { klaar: ['tot10', 'tot20'], ...stand('brug20') };
+  const brugDeel = () => { let n = 0; for (let i = 0; i < 600; i++) n += vp.app.buildQuestion(v, 1).brug ? 1 : 0; return n / 600; };
+  const metVast = brugDeel(), m1 = vp.app.themaInst(v, 'rekenen').makkelijk;
+  v.pad.shows = 2; v.pad.vragen = 8; const gewoon = brugDeel();
+  check(m1 && m1.brug === 'nee' && metVast < gewoon - 0.1 && metVast > 0.15, `RV · staat ze vast, dan minder nieuwe sommen, maar ze blijven komen (${Math.round(100 * gewoon)}% -> ${Math.round(100 * metVast)}%)`, '');
+  v.pad = { klaar: [], ...stand('tot10') };
+  vp.app.themaZet(v.settings, 'tafels', true); vp.app.themaZet(v.settings, 'klok', true);
+  const L = vp.app.LADDERS;
+  ['tafels', 'klok'].forEach(k => { v[L[k].stand] = { klaar: [L[k].pad[0].id], ...stand(L[k].pad[1].id) }; });
+  const t = vp.app.themaInst(v, 'tafels').makkelijk, kl = vp.app.themaInst(v, 'klok').makkelijk;
+  check(!vp.app.themaInst(v, 'rekenen').makkelijk && t && t.tables.join() === '2,5,10' && kl && kl.rijen.length === 1,
+    'RV · dat geldt voor elke ladder; op de eerste rij is er niets makkelijkers', JSON.stringify([t && t.tables, kl && kl.rijen.length]));
   // de antwoorden: alleen de vragen van dat thema die het nieuwe van de rij laten zien
   const g = { themaPlan: ['rekenen', 'kalender', 'rekenen'], uitslag: ['goed', 'hint', 'goed'],
     qs: [{ kind: 'classic', op: '+', tmpl: '13 + 4 = @', ans: 17 }, { kind: 'kalender', rij: 'morgen' }, { kind: 'classic', op: '+', tmpl: '3 + 4 = @', ans: 7 }] };
