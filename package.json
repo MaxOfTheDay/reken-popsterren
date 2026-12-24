@@ -9,6 +9,7 @@
     "bouw": "node test/bouw.js",
     "test:inhoud": "node test/inhoud.test.js",
     "test:kern": "node test/kern.test.js",
+    "test:vragen": "node test/vragen.test.js",
     "test:saves": "node test/saves.test.js",
     "test:kleedkamer": "node test/kleedkamer.test.js",
     "test:tellen": "node test/counting.test.js",

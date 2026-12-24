@@ -3090,10 +3090,19 @@ zaak('VN', () => {
     startDress: 'idem',
     recent: 'onthoudUitkomst maakt hem',
   };
+  // Wat ontbreekt krijgt de waarde van een verse ster: een rekenkind van vroeger
+  // mag geen telkind worden, en min mag niet verdwijnen. Behalve hier:
+  const ANDERS = {
+    settings: 'zijn velden komen hieronder elk apart langs',
+    diamonds: 'geen startgeld voor wie al speelde',
+    freebies: 'telt wat ze gratis kreeg uit haar eigen spullen',
+    worldsSeen: 'afgeleid uit haar sterren',
+    gezien: 'afgeleid: het nieuws van vóór dit veld is geen nieuws meer',
+  };
   const vers = () => app.defaultProfile('Vn', 'dress_roze');
   const lijnen = Object.values(app.run('LADDERS')).map(L => 'settings.' + L.lijn);   // zonder lijn: het hele pad (zie padRijen)
   const velden = Object.keys(vers()).concat(Object.keys(vers().settings).map(k => 'settings.' + k));
-  const mist = [];
+  const mist = [], anders = [];
   for (const veld of velden) {
     if (veld === 'name' || veld === 'owned' || veld === 'equipped') continue;   // zonder deze is het geen save (backupVormOk)
     const p = vers(), bij = veld.startsWith('settings.') ? p.settings : p, k = veld.replace('settings.', '');
@@ -3102,8 +3111,10 @@ zaak('VN', () => {
     try { app.migrate(p); } catch (e) { fout = e.message; }
     const na = veld.startsWith('settings.') ? p.settings : p;
     if ((fout || !(k in na)) && !MAG_ONTBREKEN[veld] && !lijnen.includes(veld)) mist.push(veld + (fout ? ' (' + fout + ')' : ''));
+    else if (!ANDERS[veld] && k in na && JSON.stringify(na[k]) !== JSON.stringify((na === p ? vers() : vers().settings)[k])) anders.push(`${veld}: ${JSON.stringify(na[k])}`);
   }
   check(!mist.length, 'VN · elk veld van een verse ster krijgt een oude save ook', mist.join(', '));
+  check(!anders.length, 'VN · en met dezelfde waarde', anders.join(', '));
 });
 
 /* ================= PT · Goed per thema, en haar cijfers =================

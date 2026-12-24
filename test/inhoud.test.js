@@ -1523,6 +1523,10 @@ zaak('Y', () => {
     if (n > (VASTE_WACHT_NOG[naam] || 0)) te.push(`${naam}: ${n} (mag ${VASTE_WACHT_NOG[naam] || 0})`);
   }
   check(!te.length, 'Y · na het laden wacht een test op rust(page), niet op een vaste tel', te.join(' | '));
+  // test/suites.js geeft een fout in de pagina geen tweede kans, en herkent hem aan PAGEERROR
+  const stil = suites(WORTEL).flatMap(naam => fs.readFileSync(path.join(WORTEL, 'test', naam + '.test.js'), 'utf8').split('\n')
+    .filter(r => /\.on\('pageerror'/.test(r) && !/PAGEERROR/.test(r)).map(r => naam + ': ' + r.trim()));
+  check(!stil.length, "Y · een fout in de pagina heet in elke suite 'PAGEERROR ...'", stil.join(' | '));
 });
 
 klaar();

@@ -114,7 +114,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
 
     await page.goto(APP_URL + '&demo&star=p1&screen=' + scherm.param);
     await page.waitForTimeout(700);
@@ -217,7 +217,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1&screen=map');
     await page.waitForTimeout(700);
     const stand = () => page.evaluate(() => {
@@ -280,7 +280,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1');
     await page.waitForTimeout(400);
     const r = await page.evaluate(async () => {
@@ -339,7 +339,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1');
     await page.waitForTimeout(400);
     const r = await page.evaluate(async () => {
@@ -391,7 +391,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1&screen=map');
     await page.waitForTimeout(700);
     await page.setViewportSize({ width: BREED, height: HOOG + STATUSBALK });
@@ -442,7 +442,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1&screen=dress');
     await page.waitForFunction(() => $('screen-dress').classList.contains('active') && $('item-grid').children.length > 0);
     const r = await page.evaluate(() => {
@@ -474,7 +474,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1&screen=tro');
     await page.waitForTimeout(700);
     const r = await page.evaluate(() => [...document.querySelectorAll('.screen')].map(el => {
@@ -510,7 +510,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1');
     await page.waitForTimeout(700);
     const r = await page.evaluate(async () => {
@@ -561,7 +561,7 @@ async function zetOnderrandAan(page) {
     await cacheFonts(ctx);
     const page = await ctx.newPage();
     const fouten = [];
-    page.on('pageerror', e => fouten.push(e.message));
+    page.on('pageerror', e => fouten.push('PAGEERROR ' + e.message));
     await page.goto(APP_URL + '&demo&star=p1&screen=map');
     await page.waitForTimeout(700);
     const r = await page.evaluate(async () => {

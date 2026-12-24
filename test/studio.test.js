@@ -800,7 +800,7 @@ function check(ok, label, detail) {
     for (const g of gevallen) {
       const page = await ctx.newPage();
       const fout = [];
-      page.on('pageerror', e => fout.push(e.message));
+      page.on('pageerror', e => fout.push('PAGEERROR ' + e.message));
       page.on('console', m => {
         if (m.type() === 'error' && !/404|ERR_FILE_NOT_FOUND|ERR_CONNECTION_RESET/.test(m.text())) {
           fout.push(m.text());

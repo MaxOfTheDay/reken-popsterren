@@ -491,4 +491,30 @@ zaak('O', () => {
     'O · na het eerste bewaren speelt Lina gewoon door', JSON.stringify(Object.keys(na.db.profiles)));
 });
 
+/* ================= P · Wat er wel en niet weggeschreven wordt =================
+   De drie plekken waar een fout stil is: je merkt hem pas als een ouder zijn
+   sterren kwijt is. */
+zaak('P', () => {
+  // een oefenstand (?demo, het kijkvak van de studio) raakt de sterren van het gezin niet
+  const app = laadApp({ opslag: F.geenSave() });
+  app.db.profiles.p1 = app.defaultProfile('Mila', 'dress_roze');
+  app.save();
+  const echt = app.opslag()[F.LS_KEY];
+  app.run("demoStand = true; db.profiles = {}; save()");
+  check(app.opslag()[F.LS_KEY] === echt, 'P · een demo schrijft nooit over de sterren van het gezin', app.opslag()[F.LS_KEY]);
+
+  // de wereld die ze net zag openen, is na heropenen niet weer nieuw
+  const w = laadApp({ opslag: F.geenSave() });
+  w.db.profiles.p1 = w.defaultProfile('Mila', 'dress_roze');
+  w.zetSpeler('p1');
+  w.markWorldSeen(w.db.profiles.p1, 1);
+  check(heropen(w).db.profiles.p1.worldsSeen.includes(w.WORLDS[1].id), 'P · een geziene wereld is meteen bewaard', JSON.stringify(w.bestand()));
+
+  // een back-up waar iets groots aan ontbreekt, is geen back-up
+  const vorm = app.run('backupVormOk'), goed = () => ({ sound: true, profiles: { p1: app.defaultProfile('Mila', 'dress_roze') } });
+  check(vorm(goed()), 'P · een gewone back-up mag');
+  const door = ['name', 'owned', 'stars', 'equipped'].filter(k => { const b = goed(); delete b.profiles.p1[k]; return vorm(b); });
+  check(!door.length && !vorm({ sound: true }) && !vorm(null), 'P · zonder naam, spullen, sterren of kleren niet', door.join());
+});
+
 klaar();

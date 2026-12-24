@@ -236,6 +236,42 @@ const BRUG = `globalThis.__api = {
   pastNog, pickWeak, pickRefresh, buildQuestion, memSomDeck,
 };`;
 
+/* EEN SCHERM DAT ALLES GOEDVINDT. nepElement hierboven is met opzet karig: een
+   test die per ongeluk iets tekent, hoort om te vallen. Wie een hele show wil
+   spelen (startLevel tot en met het eindscherm, met de echte submitAnswer en
+   nextStep) heeft het omgekeerde nodig: elk element bestaat, elke vraag eraan
+   heeft een antwoord, en er gebeurt niets. Zo hoeft er geen regel van het spel
+   vervangen te worden, en meet de test wat er in een browser ook draait.
+   Er loopt geen klok (setTimeout doet hier niets), dus de test roept nextStep
+   zelf. Geeft een kaartje waarin `knoppen` de laatst getekende antwoordknoppen
+   zijn, zoals een kind ze krijgt. */
+function zonderScherm(app) {
+  const zicht = { knoppen: [] };
+  const el = new Proxy(function () {}, {
+    get(t, k) {
+      if (k === Symbol.toPrimitive) return () => 0;
+      if (k === Symbol.iterator) return function* () {};
+      if (k === 'then') return undefined;                 // geen belofte: await zou anders blijven hangen
+      if (k === 'length' || /^(offset|client|scroll)(Width|Height|Top|Left)$/.test(String(k))) return 0;
+      if (k === 'innerHTML' || k === 'textContent' || k === 'className') return '';
+      if (/^(firstChild|offsetParent|parentElement|nextSibling)$/.test(String(k))) return null;   // wie een boom afloopt, komt hier meteen aan het eind
+      if (k === 'getAnimations' || k === 'querySelectorAll') return () => [];
+      return el;
+    },
+    set(t, k, v) {
+      if (k === 'innerHTML' && /class="(choice-btn|count-tile)/.test(v)) zicht.knoppen = [...v.matchAll(/data-v="(\d+)"/g)].map(m => +m[1]);
+      return true;
+    },
+    has: () => true,
+    apply: () => el,
+  });
+  app.__ctx.document.getElementById = () => el;
+  app.__ctx.document.querySelector = () => el;
+  app.__ctx.document.createElement = () => el;
+  app.__ctx.document.createRange = () => el;
+  return zicht;
+}
+
 function laadApp(opties) {
   opties = opties || {};
   // Een opslag die al een opslag ís (app.opslagZelf van een andere instantie) wordt
@@ -331,7 +367,8 @@ function laadApp(opties) {
   const api = ctx.__api;
   const app = Object.create(api);
   app.__opties = { alleenUitgebracht: !!opties.alleenUitgebracht };
-  app.run = code => vm.runInContext(code, context, { filename: 'test/app.js:run' });
+  app.__ctx = ctx;
+  app.run = (code, ms) => vm.runInContext(code, context, { filename: 'test/app.js:run', timeout: ms });
   app.zetSpeler = key => app.run('cur = ' + JSON.stringify(key));
   app.opslag = () => Object.fromEntries(opslag.map);
   app.opslagZelf = opslag;
@@ -353,4 +390,4 @@ function heropen(app, opties) {
   return laadApp(Object.assign({}, app.__opties, opties, { opslag: app.opslag() }));
 }
 
-module.exports = { laadApp, heropen, INDEX, appScript };
+module.exports = { laadApp, zonderScherm, heropen, INDEX, appScript };

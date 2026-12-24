@@ -30,6 +30,11 @@ dan telt hij als geslaagd maar meldt het verslag "pas bij de tweede keer" --
 gebeurt dat vaker bij dezelfde suite, dan wiebelt er een controle: laat die
 wachten op een stand in plaats van op een aantal milliseconden.
 
+Een JavaScript-fout in de pagina krijgt die tweede kans niet. Een drukke machine
+maakt een beeldje te laat, geen TypeError: die zit in het spel, en een kind dat
+op dat moment tikt krijgt hem ook. Elke suite zet er `PAGEERROR` voor, en daar
+kijkt `test/suites.js` naar (hub zaak O, inhoud zaak Y).
+
 **Na het laden: `rust(page)`, geen vaste tel.** Een scherm komt binnen met een
 overgang, en hoe lang die duurt hangt af van de machine. `rust(page)` uit
 `test/browser.js` wacht tot er geen animatie meer loopt. Een vaste
@@ -62,6 +67,7 @@ Losse suites:
 ```sh
 npm run test:inhoud      # kloppen de werelden, spullen en trofeeën nog?
 npm run test:kern        # voortgang, uitgespeeld, perfect, beloningen
+npm run test:vragen      # klopt elk antwoord, en een hele show volgens de regels
 npm run test:saves       # bestaande saves, heropenen, meerdere kinderen
 npm run test:kleedkamer  # de catalogus en de volgorde in het rek
 npm run test:tellen      # ... en de bestaande browsersuites, ongewijzigd
@@ -211,6 +217,27 @@ Fase 4A en 4D, rechtstreeks door de functies heen: `worldDone`, `frontierWorld`,
   onder aankomen en trilt niet (de reis heeft één tik), een wereld die opengaat
   begint niet op dezelfde noot als een wereld die uit is, en iets aandoen ligt
   onder de tikken.
+
+### `test/vragen.test.js` — nagerekend door iemand anders
+
+De vraagmaker geeft bij elke vraag ook het antwoord, en een test die dat antwoord
+naast de knoppen legt, merkt niets als het fout is. Deze suite rekent daarom zelf:
+`test/orakel.js` leest de som, de munten, de wijzers, het kalenderblad of de
+telkaart zoals een kind ze ziet, en kent `q.ans` niet.
+
+- **A, B** elke soort vraag op elke rij, en elke fase van Tellen: het antwoord
+  klopt, het staat één keer op een knop, elke knop zegt wat hij waard is, de hint
+  wijst de goede kant op, en niets gaat over de grens;
+- **C** hele shows met de echte `startLevel`, `submitAnswer` en `nextStep`
+  (`zonderScherm` in `test/app.js`), tot in de opslag: sterren, 💎, gemist, nog
+  eens, "Bijna!", en een oude show minder goed overdoen;
+- **D, E** wat ze mist komt terug en wat ze kent later ook; wie moeite heeft
+  krijgt het makkelijker, en de ladders schuiven alleen door als het lukt;
+- **F** de trofeeën van het spelen, en kopen met 💎.
+
+Een nieuwe soort vraag? Schrijf in `test/orakel.js` hoe je hem naleest; tot dan
+valt zaak A om met "onbekende soort vraag". Zet in deze suite geen sterren of
+tellers zelf: speel ernaartoe.
 
 ### `test/saves.test.js` — bestaande bestanden
 
