@@ -1404,7 +1404,7 @@ const ONTHUL = 300, VERDER_NA = 600;
    Na de EERSTE misser komt dit niet: dan mag ze het nog zelf vinden.
    Alleen sommen over het eerste tiental, met twee getallen onder de tien (bij
    min: het getal dat eraf gaat en wat er overblijft). 27 + 5 past niet in twee
-   ramen. Geeft { groot, klein, over } of null; over = hoeveel er nodig zijn om
+   ramen, die krijgt een lijn (lijnSprongen). Geeft { groot, klein, over } of null; over = hoeveel er nodig zijn om
    tien te maken, of bij min hoeveel er boven de tien staan. */
 function tienPlaatje(q) {
   if (q.kind !== 'classic' || (q.op !== '+' && q.op !== '-')) return null;
@@ -1437,24 +1437,114 @@ function tienSvg(q, t) {
   }
   return `<svg class="laat-plaat ${q.op === '+' ? 'erbij' : 'eraf'}" viewBox="0 0 222 42" aria-hidden="true">${s}</svg>`;
 }
+/* BOVEN DE TWINTIG, TOT HONDERD: een lege getallenlijn met sprongen. Eerst de
+   tientallen, dan naar het ronde getal, dan de rest: 47 + 25 is +20, +3, +2. Het
+   ronde getal waar ze op landt is goud, want dat is de truc. De lijn is niet op
+   schaal, net als wanneer een juf hem tekent: anders staan 70 en 72 op elkaar.
+   Staat het grootste getal achteraan en is het eerste onder de tien (8 + 47), dan
+   vertrekt ze vanaf 47 en is 8 het gouden getal. Geeft null of
+   { sprongen: [[+20, 67], ...], van, goud } met goud = het hoeveelste getal van de som. */
+function lijnSprongen(q) {
+  const m = q.kind === 'classic' && (q.op === '+' || q.op === '-') && q.tmpl.match(/^(\d+) \S (\d+) = @$/);
+  if (!m) return null;
+  let a = +m[1], b = +m[2], goud = 2;
+  if (Math.max(a, q.ans) <= 20 || Math.max(a, q.ans) > 100 || !a || !b) return null;
+  if (q.op === '+' && a < 10 && b > a) { [a, b] = [b, a]; goud = 1; }
+  const erbij = q.op === '+', kant = erbij ? 1 : -1, sprongen = [];
+  let nu = a;
+  const spring = n => { if (n) { nu += kant * n; sprongen.push([kant * n, nu]); } };
+  spring(b - b % 10);
+  const totRond = erbij ? (10 - nu % 10) % 10 : nu % 10;
+  const eerst = totRond && b % 10 > totRond ? totRond : 0;
+  spring(eerst);
+  spring(b % 10 - eerst);
+  return { van: a, sprongen, goud };
+}
+function lijnSvg(q, t) {
+  const L = 26, R = 294, Y = 50, kant = q.op === '+' ? 1 : -1;
+  // een sprong van tientallen is de wijdste; samen vullen ze de lijn
+  const wijd = t.sprongen.map(([n]) => Math.abs(n) >= 10 ? 1.8 : 1), som = wijd.reduce((a, b) => a + b, 0);
+  let x = kant > 0 ? L : R, s = `<path class="lz-lijn" d="M8 ${Y}H312"/>`;
+  const punt = (x, n, w, goud) => `<g class="lz-komt${goud ? ' goud' : ''}" style="--w:${w}s"><circle cx="${x}" cy="${Y}" r="${goud ? 6 : 5}"/><text x="${x}" y="${Y + 23}">${n}</text></g>`;
+  s += punt(x, t.van, .1);
+  t.sprongen.forEach(([n, land], i) => {
+    const nx = Math.round(x + kant * (R - L) * wijd[i] / som), mid = (x + nx) / 2, h = Math.abs(n) >= 10 ? 46 : 36, w = +(.4 + i * .5).toFixed(2);
+    s += `<path class="lz-boog" pathLength="1" style="--w:${w}s" d="M${x} ${Y - 7}Q${mid} ${Y - 7 - h} ${nx} ${Y - 7}"/>`
+      + `<text class="lz-komt goud" style="--w:${w}s" x="${mid}" y="${Y - 13 - h / 2}">${n > 0 ? '+' : '−'}${Math.abs(n)}</text>`;
+    s += punt(nx, land, +(w + .3).toFixed(2), land % 10 === 0 && i < t.sprongen.length - 1);
+    x = nx;
+  });
+  return `<svg class="laat-plaat" viewBox="0 0 320 76" aria-hidden="true">${s}</svg>`;
+}
+/* DE TAFELS: groepjes, elk een kolom stippen zo hoog als het tafelgetal (het
+   tweede getal, ook bij delen: 42 : 6 is "hoeveel groepjes van 6"). De weg gaat
+   langs een tafelsom die ze al kent:
+     6, 7 en 8 keer   vijf groepjes en de rest: 30 en nog 12
+     9 keer           tien groepjes, en er gaat er één weg: 60 min 6
+     de andere        de groepjes zelf, met eronder hoe ver je dan bent
+   Bij delen staat onder de blokken hoeveel groepjes het zijn: 5 en 2. */
+function tafelGroepjes(q) {
+  const m = q.kind === 'classic' && (q.op === 'x' || q.op === ':') && q.tmpl.match(/^(\d+) \S (\d+) = @$/);
+  if (!m) return null;
+  const hoog = +m[2], keer = q.op === 'x' ? +m[1] : q.ans;
+  if (!hoog || !keer || hoog > 10 || keer > 10) return null;
+  return { keer, hoog, deel: q.op === ':', manier: keer === 9 ? 'min' : keer > 5 && keer < 9 ? 'vijf' : 'los' };
+}
+function tafelSvg(t) {
+  const { keer, hoog, deel, manier } = t, los = manier === 'los', voet = los || deel ? 18 : 0;
+  const kolommen = manier === 'min' ? 10 : keer, knip = manier === 'min' ? 9 : 5, gat = los ? 0 : 14;
+  const p = Math.min(12, (76 - voet) / hoog), breed = los ? Math.min(44, 312 / kolommen) : p;
+  const links = 160 - (kolommen * breed + gat) / 2, boven = (76 - voet - hoog * p) / 2;
+  const mid = k => links + k * breed + breed / 2 + (k >= knip ? gat : 0), nr = v => +v.toFixed(1);
+  const tekst = (x, y, w, kl, n) => `<text class="lz-komt ${kl}" style="--w:${w}s" x="${nr(x)}" y="${nr(y)}">${n}</text>`;
+  let s = '';
+  for (let k = 0; k < kolommen; k++) {
+    const rest = !los && k >= knip, w = nr(rest && manier === 'vijf' ? 1 + (k - 5) * .1 : .1 + k * .08);
+    for (let i = 0; i < hoog; i++) {
+      const plek = `cx="${nr(mid(k))}" cy="${nr(boven + i * p + p / 2)}"`;
+      if (rest && manier === 'min') s += `<circle class="lz-stip leeg" ${plek} r="${nr(p * .36)}"/><circle class="lz-stip af" ${plek} r="${nr(p * .4)}"/>`;
+      else s += `<circle class="lz-stip${rest ? ' goud' : ''}" style="animation-delay:${w}s" ${plek} r="${nr(p * .4)}"/>`;
+    }
+    if (los) s += tekst(mid(k), 74, w, 'klein', (k + 1) * hoog);
+  }
+  if (!los) {
+    const y = (76 - voet) / 2 + 9, bekend = manier === 'min' ? 10 : 5, rest = manier === 'min' ? 1 : keer - 5;
+    s += tekst(links / 2, y, .6, 'groot', bekend * hoog);
+    s += tekst((links + kolommen * breed + gat + 320) / 2, y, manier === 'min' ? 1.5 : 1.2, 'groot goud', (manier === 'min' ? '−' : '+') + rest * hoog);
+    if (deel) {
+      s += tekst((mid(0) + mid(knip - 1)) / 2, 74, .6, 'klein', manier === 'min' ? 10 : 5);
+      s += tekst((mid(knip) + mid(kolommen - 1)) / 2, 74, manier === 'min' ? 1.5 : 1.2, 'klein goud', (manier === 'min' ? '−' : '+') + rest);
+    }
+  }
+  return `<svg class="laat-plaat${manier === 'min' ? ' eraf' : ''}" viewBox="0 0 320 76" aria-hidden="true">${s}</svg>`;
+}
+/* Welk plaatje hoort bij deze som? Geeft { svg, goud }: goud = het hoeveelste
+   getal in de som het gouden is (0 = geen), of null als er geen plaatje is. */
+function laatPlaat(q) {
+  let t;
+  if ((t = tienPlaatje(q))) return { svg: tienSvg(q, t), goud: 2 };
+  if ((t = lijnSprongen(q))) return { svg: lijnSvg(q, t), goud: t.goud };
+  if ((t = tafelGroepjes(q))) return { svg: tafelSvg(t), goud: 0 };
+  return null;
+}
 /* Eerst meten, dan schrijven. Het vak houdt zijn hoogte (de twee rijen knoppen
    krijgen hun maat vast mee), dus er verspringt niets; staat er maar één rij
    knoppen, dan is er geen plek en blijft het bij het antwoord. Typte ze, dan komt
    het plaatje op de plek van het cijferblok: dat is uitgepraat, en het antwoord
    staat al in de som. */
 function laatZien(q, goed) {
-  const t = tienPlaatje(q), rij = goed ? goed.parentNode : document.querySelector('#answer-area .numpad');
+  const t = laatPlaat(q), rij = goed ? goed.parentNode : document.querySelector('#answer-area .numpad');
   if (!t || !rij || !rij.matches('.choices, .numpad')) return;
   if (goed) {
     const h = goed.offsetHeight, hoog = rij.offsetHeight;
     if (hoog < h * 1.8) return;
     rij.style.gridTemplateRows = `${h}px ${h}px`;
   }
-  rij.insertAdjacentHTML('afterbegin', tienSvg(q, t));
+  rij.insertAdjacentHTML('afterbegin', t.svg);
   rij.classList.add('laat');
   const eerst = $('question-text').firstChild;   // "8 + 5 = ": het tweede getal wordt goud
-  if (eerst && eerst.nodeType === 3) {
-    const m = eerst.textContent.match(/^(\d+ \S )(\d+)(.*)$/);
+  if (t.goud && eerst && eerst.nodeType === 3) {
+    const m = eerst.textContent.match(t.goud === 1 ? /^()(\d+)(.*)$/ : /^(\d+ \S )(\d+)(.*)$/);
     if (m) { const g = document.createElement('span'); g.className = 'lz-getal'; g.textContent = m[2]; eerst.replaceWith(m[1], g, m[3]); }
   }
   $('game-avatar-inner').classList.add('kijkt-mee');

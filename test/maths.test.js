@@ -943,6 +943,11 @@ const APPLY = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a 
     await p4.touchscreen.tap(x, y);
     await p4.waitForFunction(() => G.idx === 1);
     check(await p4.evaluate(() => !document.querySelector('.laat-plaat, .choices.laat, .kijkt-mee, .lz-getal')), 'laat zien: ze mag meteen verder, en dan is er niets van over', '');
+    // tot honderd een lijn met sprongen, bij de tafels groepjes: zelfde plek, er verspringt niets
+    for (const [q, wat, n] of [[{ tmpl: '47 + 25 = @', ans: 72, op: '+', kind: 'classic', brug: true }, '.lz-boog', 3], [{ tmpl: '7 × 6 = @', ans: 42, op: 'x', kind: 'classic' }, '.lz-stip', 42]]) {
+      const r = await mis(q), aantal = await p4.evaluate(w => document.querySelectorAll('.laat-plaat ' + w).length, wat);
+      check(r.plaat && r.boven && r.knoppen === 1 && r.voor === r.na && aantal === n, `laat zien: ${q.tmpl} krijgt zijn plaatje boven de goede knop, en niets verspringt`, JSON.stringify([r, aantal]));
+    }
     const gewoon = await mis({ tmpl: '3 + 4 = @', ans: 7, op: '+', kind: 'classic' });
     check(gewoon.plaat === false && gewoon.knoppen > 2, 'laat zien: een som onder de tien blijft zoals hij was', JSON.stringify(gewoon));
     await ctx.close();

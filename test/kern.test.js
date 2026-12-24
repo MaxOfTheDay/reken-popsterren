@@ -2800,7 +2800,31 @@ zaak('LZ', () => {
     }
   }
   check(!fout.length && erbij === 36 && eraf === 36, `LZ · elk plaatje over het tiental telt na wat de som zegt (${erbij} erbij, ${eraf} eraf), en andere sommen krijgen er geen`, fout.slice(0, 6).join(' | '));
-  check(!app.run('tienPlaatje')({ kind: 'missing', op: '+', tmpl: '8 + @ = 13', ans: 5 }), 'LZ · zoek het getal krijgt geen plaatje', '');
+  // tot honderd: de sprongen samen zijn het getal dat erbij of eraf gaat, en ze landen op het antwoord
+  const lijn = app.run('lijnSprongen'), keus = app.run('laatPlaat'), mis = []; let lijnen = 0;
+  for (let a = 0; a <= 100; a++) for (let b = 0; b <= 100; b++) for (const op of ['+', '-']) {
+    const q = som(a, op, b);
+    if (q.ans < 0 || q.ans > 100) continue;
+    const t = lijn(q);
+    if (!t) { if (a && b && Math.max(a, q.ans) > 20) mis.push(q.tmpl + ' geen lijn'); continue; }
+    lijnen++;
+    const n = t.goud === 1 ? a : b, los = t.sprongen.map(s => Math.abs(s[0])), eind = t.sprongen[t.sprongen.length - 1][1];
+    let nu = t.van;
+    const klopt = t.sprongen.every(([s, land]) => { const brug = s % 10 && Math.floor((Math.min(nu, land) + 0.5) / 10) !== Math.floor((Math.max(nu, land) - 0.5) / 10); nu += s; return nu === land && !brug; });
+    if (!klopt || eind !== q.ans || los.reduce((x, y) => x + y, 0) !== n || los.length > 3 || /NaN|undefined/.test(keus(q).svg)) mis.push(q.tmpl + ' ' + JSON.stringify(t));
+  }
+  check(!mis.length && lijnen > 5000, 'LZ · tot honderd: elke sprong klopt, geen enkele gaat over een tiental heen, en de laatste landt op het antwoord', mis.slice(0, 5).join(' | '));
+  // de tafels: er blijven precies zoveel stippen staan als het product
+  const scheef = [];
+  for (let k = 1; k <= 10; k++) for (let t = 1; t <= 10; t++) for (const op of ['x', ':']) {
+    const q = op === 'x' ? { kind: 'classic', op, tmpl: `${k} × ${t} = @`, ans: k * t } : { kind: 'classic', op, tmpl: `${k * t} : ${t} = @`, ans: k };
+    const svg = (keus(q) || { svg: '' }).svg, stip = (svg.match(/class="lz-stip[^"]*"/g) || []).filter(c => !/leeg|af/.test(c)).length;
+    const buiten = [...svg.matchAll(/c([xy])="([^"]+)"/g)].some(([, as, v]) => !(v > 0 && v < (as === 'x' ? 320 : 76)));
+    if (stip !== k * t || buiten || /NaN|undefined/.test(svg)) scheef.push(q.tmpl + ' ' + stip);
+  }
+  check(!scheef.length, 'LZ · de tafels en delen: er staan zoveel stippen als de som zegt, binnen de tekening', scheef.slice(0, 6).join(' | '));
+  check(!keus(som(300, '+', 45)) && !keus(som(12, '+', 5)), 'LZ · boven honderd, en onder de twintig zonder tiental, komt er geen plaatje', '');
+  check(!app.run('laatPlaat')({ kind: 'missing', op: '+', tmpl: '8 + @ = 13', ans: 5 }), 'LZ · zoek het getal krijgt geen plaatje', '');
 });
 
 /* RV · Een rij is pas gehaald met genoeg vragen van die rij (rijVerder). Shows
