@@ -16,7 +16,7 @@
  *   npm install
  *   npm run test:rekenen       (of: npm test voor alle suites)
  */
-const { launch, cacheFonts, APP_URL } = require('./browser');
+const { rust, launch, cacheFonts, APP_URL } = require('./browser');
 
 const SAMPLES = Number(process.env.SAMPLES || 60);
 
@@ -856,6 +856,50 @@ const APPLY = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a 
     await p3.waitForTimeout(300);
     const na = await p3.evaluate(() => G.idx);
     check(na === voor + 1, 'na een tweede misser: de goede knop aantikken gaat naar de volgende som', `${voor} -> ${na}`);
+    await ctx.close();
+  }
+
+  /* ================= Laat zien =================
+     Na een tweede misser bij een som over het tiental komt op de plek van de foute
+     knoppen het plaatje van de manier (zie laatZien). Er mag niets verspringen, ze
+     mag meteen verder, en bij de volgende som is er niets van over. */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await cacheFonts(ctx);
+    const p4 = await ctx.newPage();
+    p4.on('pageerror', e => pageErrors.push('PAGEERROR ' + e.message));
+    await p4.goto(APP_URL + '&demo&star=p1');
+    await p4.waitForFunction(() => typeof startLevel === 'function');
+    const mis = async q => {
+      await p4.evaluate(q => { P().settings.mode = 'kies'; startLevel(P().level); G.goldIdx = -1; G.qs[0] = q; renderQuestion(); }, q);
+      await rust(p4);
+      const vak = () => p4.evaluate(() => { const r = document.querySelector('.choices').getBoundingClientRect(), k = $('question-card').getBoundingClientRect(); return [r.top, r.height, k.top, k.height].map(Math.round).join(); });
+      const voor = await vak();
+      for (let i = 0; i < 2; i++) {
+        const eerste = await p4.evaluate(() => {
+          const b = [...document.querySelectorAll('#answer-area .choice-btn')].find(x => !x.disabled && +x.dataset.v !== G.qs[G.idx].ans);
+          submitAnswer(+b.dataset.v, b);
+          return !!document.querySelector('.laat-plaat');
+        });
+        if (eerste) return { teVroeg: true };
+      }
+      await p4.waitForSelector('.choice-btn.good .wijs-hand');
+      return { voor, na: await vak(), ...await p4.evaluate(() => {
+        const plaat = document.querySelector('.laat-plaat'), goed = document.querySelector('.choice-btn.good').getBoundingClientRect();
+        return { plaat: !!plaat, boven: !!plaat && plaat.getBoundingClientRect().bottom <= goed.top + 1,
+          knoppen: [...document.querySelectorAll('.choice-btn')].filter(b => b.offsetWidth).length, kijkt: !!document.querySelector('.kijkt-mee') };
+      }) };
+    };
+    const tien = await mis({ tmpl: '8 + 5 = @', ans: 13, op: '+', kind: 'classic', brug: true });
+    check(tien.plaat && tien.boven && tien.knoppen === 1 && tien.kijkt, 'laat zien: na een tweede misser staat het tienraam boven de goede knop', JSON.stringify(tien));
+    check(tien.voor === tien.na, 'laat zien: het antwoordvak en de kaart verspringen niet', JSON.stringify(tien));
+    // meteen verder, zonder op het plaatje te wachten
+    const [x, y] = await p4.evaluate(() => { const r = document.querySelector('.choice-btn.good').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await p4.touchscreen.tap(x, y);
+    await p4.waitForFunction(() => G.idx === 1);
+    check(await p4.evaluate(() => !document.querySelector('.laat-plaat, .choices.laat, .kijkt-mee, .lz-getal')), 'laat zien: ze mag meteen verder, en dan is er niets van over', '');
+    const gewoon = await mis({ tmpl: '3 + 4 = @', ans: 7, op: '+', kind: 'classic' });
+    check(gewoon.plaat === false && gewoon.knoppen > 2, 'laat zien: een som onder de tien blijft zoals hij was', JSON.stringify(gewoon));
     await ctx.close();
   }
 

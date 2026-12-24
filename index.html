@@ -5091,7 +5091,38 @@
     animation: wijsIn var(--t-ja) var(--ease-plop) both;
   }
   @keyframes wijsIn { from { opacity: 0; transform: translateY(10px) scale(.7); } }
+
+
+
+
+  .choices.laat { --laat-klaar: 2s; }
+  .choices.laat > .choice-btn:not(.good) { display: none; }
+  .choices.laat > .choice-btn.good { grid-column: 1 / -1; grid-row: 2; }
+  .choices.laat .wijs-hand { right: 10%; animation-delay: var(--laat-klaar); }
+  .laat-plaat { grid-column: 1 / -1; grid-row: 1; width: 100%; height: 100%; min-height: 0; overflow: visible; animation: lzKomt .22s ease-out both; }
+  .lz-vak { fill: rgba(255,255,255,.1); stroke: rgba(255,255,255,.62); stroke-width: 1; }
+  .lz-vol { fill: none; stroke: var(--gold-accent); stroke-width: 2.6; opacity: 0; animation: lzKomt .2s ease-out 1.5s forwards; }
+  .lz-stip { fill: var(--lavender-vul); animation: lzKomt .24s ease-out .15s both; }
+  .lz-stip.goud { fill: var(--gold-accent); }
+  .lz-stip.tweede { animation-delay: .4s; }
+  .lz-stip.spring { transform: translate(var(--dx), var(--dy)); animation: lzKomt .24s ease-out .4s both, lzSpring .5s ease-in-out calc(.9s + var(--n) * .1s) backwards; }
+  .lz-stip.af { opacity: 0; animation: lzAf .55s ease-in 1.45s both; }
+  .lz-stip.af.eerst { animation-delay: .65s; }
+  .lz-stip.leeg { fill: none; stroke: var(--gold-accent); stroke-width: 1.4; opacity: .75; animation: lzRing .2s ease-out 1.95s both; }
+  .lz-stip.leeg.eerst { animation-delay: 1.15s; }
+  .laat-plaat.eraf .lz-vol { animation: lzTien .9s ease-out 1.1s; }
+  .lz-getal { color: var(--gold-cta-shadow); transition: color .3s; }
+  .av-blik { transition: transform .3s ease-out; }
+  .kijkt-mee .av-blik { transform: translateY(4px); }
+  @keyframes lzKomt { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes lzRing { from { opacity: 0; } }
+  @keyframes lzSpring { from { transform: none; } 50% { transform: translate(calc(var(--dx) * .5), calc(var(--dy) * .5 - 9px)); } }
+  @keyframes lzAf { from { opacity: 1; fill: var(--lavender-vul); } 45% { opacity: 1; fill: var(--gold-accent); transform: none; } to { opacity: 0; fill: var(--gold-accent); transform: translateY(-12px); } }
+  @keyframes lzTien { 25%, 60% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) {
+    .laat-plaat, .lz-stip, .lz-vol, .laat-plaat.eraf .lz-vol { animation: none; }
+    .laat-plaat.erbij .lz-vol { opacity: 1; }
+    .av-blik { transition: none; }
     .choice-btn.good, .count-tile.good, :is(.choice-btn, .count-tile).good.kijk-hier, .tap-obj.kijk-hier .cg-obj, .wijs-hand { animation: none; }
     .choice-btn.good::before, .count-tile.good::before { display: none; }
   }
@@ -29035,6 +29066,7 @@ function renderQuestion() {
   G.input = '';
   G.lock = false;
   G.retried = false;
+  $('game-avatar-inner').classList.remove('kijkt-mee');
 
 
   $('answer-area').parentNode.classList.toggle('lijn-tik', !!q.tik);
@@ -30201,13 +30233,86 @@ function tweedeMisser(q, p, btnEl) {
 
     somVult(q, null, true);
   }, motionOff() ? 0 : ONTHUL);
-  setTimeout(() => { if (G === g) toonVerder(G.mode === 'kies' ? goedeKnop(q, '.choice-btn') : null); }, motionOff() ? 0 : VERDER_NA);
+  setTimeout(() => {
+    if (G !== g) return;
+    const goed = G.mode === 'kies' ? goedeKnop(q, '.choice-btn') : null;
+    if (goed) laatZien(q, goed);
+    toonVerder(goed);
+  }, motionOff() ? 0 : VERDER_NA);
 }
 
 function goedeKnop(q, soort) {
   return [...document.querySelectorAll('#answer-area ' + soort)].find(b => parseInt(b.dataset.v, 10) === q.ans) || null;
 }
 const ONTHUL = 300, VERDER_NA = 600;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function tienPlaatje(q) {
+  if (q.kind !== 'classic' || (q.op !== '+' && q.op !== '-')) return null;
+  const [a, b] = (q.tmpl.match(/\d+/g) || []).map(Number);
+  if (q.op === '+') return a < 10 && b < 10 && a + b > 10 ? { groot: Math.max(a, b), klein: Math.min(a, b), over: 10 - Math.max(a, b), goudGroot: b > a } : null;
+  return a > 10 && a < 20 && b < 10 && q.ans < 10 ? { groot: a, klein: b, over: a - 10 } : null;
+}
+
+function tienSvg(q, t) {
+  const plek = i => [(i > 9 ? 121 : 1) + (i % 5) * 20 + 10, 1 + (Math.floor(i / 5) % 2) * 20 + 10];
+  const stip = (i, kl, stijl) => { const [x, y] = plek(i); return `<circle class="lz-stip ${kl}" cx="${x}" cy="${y}" r="7.4"${stijl ? ` style="${stijl}"` : ''}/>`; };
+  let s = '';
+  for (let i = 0; i < 20; i++) { const [x, y] = plek(i); s += `<rect class="lz-vak" x="${x - 10}" y="${y - 10}" width="20" height="20"/>`; }
+  s += '<rect class="lz-vol" x="1" y="1" width="100" height="40" rx="3"/>';
+  if (q.op === '+') {
+    for (let i = 0; i < t.groot; i++) s += stip(i, t.goudGroot ? 'goud' : '');
+    for (let i = 0; i < t.klein; i++) {
+      const spring = i - (t.klein - t.over);
+      const kl = 'tweede' + (t.goudGroot ? '' : ' goud');
+      if (spring < 0) { s += stip(10 + i, kl); continue; }
+      const [x, y] = plek(10 + i), [nx, ny] = plek(t.groot + spring);
+      s += stip(10 + i, kl + ' spring', `--dx:${nx - x}px;--dy:${ny - y}px;--n:${spring}`);
+    }
+  } else {
+    for (let i = 0; i < t.groot; i++) {
+      const af = i >= 10 ? ' af eerst' : i >= q.ans ? ' af' : '';
+      if (af) s += stip(i, 'leeg' + af);
+      s += stip(i, af.trim());
+    }
+  }
+  return `<svg class="laat-plaat ${q.op === '+' ? 'erbij' : 'eraf'}" viewBox="0 0 222 42" aria-hidden="true">${s}</svg>`;
+}
+
+
+
+function laatZien(q, goed) {
+  const t = tienPlaatje(q), rij = goed.parentNode;
+  if (!t || !rij.classList.contains('choices')) return;
+  const h = goed.offsetHeight, hoog = rij.offsetHeight;
+  if (hoog < h * 1.8) return;
+  rij.style.gridTemplateRows = `${h}px ${h}px`;
+  rij.insertAdjacentHTML('afterbegin', tienSvg(q, t));
+  rij.classList.add('laat');
+  const eerst = $('question-text').firstChild;
+  if (eerst && eerst.nodeType === 3) {
+    const m = eerst.textContent.match(/^(\d+ \S )(\d+)(.*)$/);
+    if (m) { const g = document.createElement('span'); g.className = 'lz-getal'; g.textContent = m[2]; eerst.replaceWith(m[1], g, m[3]); }
+  }
+  $('game-avatar-inner').classList.add('kijkt-mee');
+}
 
 
 
