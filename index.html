@@ -25876,30 +25876,43 @@ function kiesStart(p) {
 
 
 
-const PAD_MIN_SHOWS = 3, PAD_MAX_SHOWS = 8, PAD_GOED = 2, PAD_TELT = 2;
-const PAD_MIN_VRAGEN = 8, PAD_REEKS = 6, PAD_MAX_VRAGEN = 16;
 
-function rijVerder(t, sterren, eigen) {
+
+
+const PAD_MIN_SHOWS = 3, PAD_MAX_SHOWS = 8, PAD_GOED = 2, PAD_TELT = 2;
+const PAD_REEKS = 10, PAD_MIS = 2, PAD_VAST_VRAGEN = 40, PAD_VLOT_VRAGEN = 3;
+
+function rijKan(t) {
+  const reeks = t.reeks || [];
+  return reeks.length >= PAD_REEKS && reeks.filter(g => !g).length <= PAD_MIS;
+}
+
+
+function rijVast(t) {
+  return !!t && ((t.shows || 0) >= PAD_MAX_SHOWS || (t.vragen || 0) >= PAD_VAST_VRAGEN) && !rijKan(t);
+}
+
+function rijVerder(t, sterren, eigen, vlot) {
   if (sterren >= PAD_TELT) t.shows++;
   t.goed = sterren >= 3 ? t.goed + 1 : 0;
   if (eigen) {
     t.vragen = (t.vragen || 0) + eigen.length;
     t.reeks = (t.reeks || []).concat(eigen.map(g => g ? 1 : 0)).slice(-PAD_REEKS);
   }
-  const vragen = t.vragen || 0, reeks = t.reeks || [];
-  const kan = !eigen || (vragen >= PAD_MIN_VRAGEN && reeks.length >= PAD_REEKS && reeks.filter(g => !g).length <= 1);
-  const toch = !eigen || vragen >= PAD_MAX_VRAGEN || t.shows >= 2 * PAD_MAX_SHOWS;
-  return (t.shows >= PAD_MIN_SHOWS && t.goed >= PAD_GOED && kan) || (t.shows >= PAD_MAX_SHOWS && toch);
+  if (vlot && sterren >= 3 && !(t.reeks || []).includes(0)) return true;
+  const kan = !eigen || rijKan(t);
+  const geenVragen = !!eigen && t.shows >= 2 * PAD_MAX_SHOWS && t.vragen < PAD_REEKS;
+  return (kan && ((t.shows >= PAD_MIN_SHOWS && t.goed >= PAD_GOED) || t.shows >= PAD_MAX_SHOWS)) || geenVragen;
 }
 
 const rijNul = rij => ({ rij, shows: 0, goed: 0, vragen: 0, reeks: [] });
-function padNa(p, sterren, eigen) {
+function padNa(p, sterren, eigen, vlot) {
   const nu = padNu(p);
   if (nu === 'alles') return false;
   const pad = p.pad = p.pad || { klaar: [] };
   if (!Array.isArray(pad.klaar)) pad.klaar = [];
   if (pad.rij !== nu) Object.assign(pad, rijNul(nu));
-  if (!rijVerder(pad, sterren, eigen)) return false;
+  if (!rijVerder(pad, sterren, eigen, vlot)) return false;
 
 
   padRijen(p.settings).rijen.forEach(r => {
@@ -25940,6 +25953,16 @@ function rijAntwoorden(g, k, nu) {
   return g.qs.map((q, i) => i)
     .filter(i => (g.themaPlan ? g.themaPlan[i] : 'rekenen') === k && g.uitslag[i] && vraagIsNieuw(g.qs[i], nu))
     .map(i => g.uitslag[i] === 'goed');
+}
+
+
+
+
+function rijVlot(g, k, nu) {
+  const mijn = g.qs.map((q, i) => i).filter(i => (g.themaPlan ? g.themaPlan[i] : 'rekenen') === k);
+  return rijAntwoorden(g, k, nu).length >= PAD_VLOT_VRAGEN
+    && mijn.every(i => g.uitslag[i] === 'goed')
+    && mijn.filter(i => !(g.vlot || [])[i]).length <= 1;
 }
 
 
@@ -26731,13 +26754,13 @@ function ladderSpeelt(p, k) {
   const tot = nuId === 'alles' ? hi : L.idx[nuId];
   return { rijen: L.pad.filter((r, i) => i <= tot || klaar.has(r.id)), nu: nuId === 'alles' ? null : L.pad[tot] };
 }
-function ladderNa(p, k, sterren, eigen) {
+function ladderNa(p, k, sterren, eigen, vlot) {
   const L = LADDERS[k], nu = ladderNu(p, k);
   if (nu === 'alles') return false;
   const t = p[L.stand] = p[L.stand] || { klaar: [] };
   if (!Array.isArray(t.klaar)) t.klaar = [];
   if (t.rij !== nu) Object.assign(t, rijNul(nu));
-  if (!rijVerder(t, sterren, eigen)) return false;
+  if (!rijVerder(t, sterren, eigen, vlot)) return false;
   L.pad.slice(0, L.idx[nu] + 1).forEach(r => { if (!t.klaar.includes(r.id)) t.klaar.push(r.id); });
   Object.assign(t, rijNul(ladderNu(p, k)));
   return true;
@@ -26800,7 +26823,34 @@ function beurt(s, sleutel, lijst) {
   return stapel.pop();
 }
 
-function themaInst(p, k) { return k === 'tafels' ? tafelInst(p) : k === 'rekenen' ? vraagInst(p) : rijenInst(p, k); }
+function themaInst(p, k) {
+  const inst = k === 'tafels' ? tafelInst(p) : k === 'rekenen' ? vraagInst(p) : rijenInst(p, k);
+  const makkelijk = !zelfGekozen(p.settings) && rijVast(rijStand(p, k)) ? instErvoor(p, k, inst) : null;
+  return makkelijk ? { ...inst, makkelijk } : inst;
+}
+
+function rijStand(p, k) {
+  const t = k === 'rekenen' ? p.pad : p[LADDERS[k].stand];
+  return t && t.rij && t.rij === (k === 'rekenen' ? padNu(p) : ladderNu(p, k)) ? t : null;
+}
+
+
+
+
+const VAST_MAKKELIJK = 0.4;
+function instErvoor(p, k, inst) {
+  if (k === 'rekenen') {
+    const speel = padRijen(p.settings).rijen.filter(r => !r.uit);
+    const i = speel.findIndex(r => r.id === padNu(p));
+    return i > 0 ? { ...inst, ...padStand(p.settings, speel[i - 1].id, p.pad.klaar) } : null;
+  }
+  if (k === 'tafels') {
+    const tables = inst.tables.filter(t => !(inst.tafelNu || []).includes(t));
+    return tables.length ? { ...inst, tables, tafelNu: null } : null;
+  }
+  const rijen = inst.rijen.filter(r => r !== inst.nu);
+  return rijen.length ? { ...inst, rijen, nu: null } : null;
+}
 
 
 
@@ -28468,9 +28518,10 @@ function buildQuestion(p, lvl, g) {
   const mag = k => !net.includes(k) && !(al && al.has(k));
 
   const k = g && g.themaPlan ? g.themaPlan[g.idx] : themasAan(p.settings)[0];
-  const s = (g && g.insts && g.insts[k]) || themaInst(p, k);
+  let s = (g && g.insts && g.insts[k]) || themaInst(p, k);
+  const makkelijk = s.makkelijk && Math.random() < VAST_MAKKELIJK ? s.makkelijk : null;
 
-  if (PLAATJE.includes(s.thema)) return rijenVraag(s, net);
+  if (PLAATJE.includes(s.thema)) return rijenVraag(makkelijk || s, net);
   if (Math.random() < 0.35) {
     const wq = pickWeak(p, s, mag);
     if (wq) { if (al) al.add(wq.tmpl); return wq; }
@@ -28482,6 +28533,7 @@ function buildQuestion(p, lvl, g) {
   }
 
   if (s.vrij) return kiesVraag(s, lvl, p.perf, net);
+  if (makkelijk) s = makkelijk;
 
   if (s.bouwen && Math.random() < (s.bouwen === 'vaak' ? BOUWEN_VAAK : BOUWEN_SOMS)) {
 
@@ -28861,6 +28913,7 @@ function startLevel(lvl, eigenOvergang) {
         klaarBijStart: (p.readyTrophies || []).slice(),
         missShown: 0, chainShown: 0, missDirty: false, chainDirty: false, countGood: 0, countSeen: 0,
         nieuwRij: nieuwTeTonen[cur] || null,
+        vlot: [],
         uitslag: [] };
 
 
@@ -29923,6 +29976,7 @@ function antwoordGoed(q, p, btnEl) {
   G.earned += gain;
   p.diamonds += gain;
   G.uitslag[G.idx] = firstTry ? 'goed' : 'hint';
+  G.vlot[G.idx] = fastEnough(G.mode, G.spot);
 
 
   let fanMul = 1;
@@ -30605,8 +30659,8 @@ function rondShowAf(success) {
 
 
   const thema = k => !G.count && !vrij && G.themaPlan.includes(k);
-  const plusMinRij = thema('rekenen') && padNa(p, success ? themaSterren(G, 'rekenen') : 0, rijAntwoorden(G, 'rekenen', padNu(p))) ? padNu(p) : null;
-  const ladderRij = Object.keys(LADDERS).map(k => thema(k) && ladderNa(p, k, success ? themaSterren(G, k) : 0, rijAntwoorden(G, k, ladderNu(p, k))) ? ladderNu(p, k) : null);
+  const plusMinRij = thema('rekenen') && padNa(p, success ? themaSterren(G, 'rekenen') : 0, rijAntwoorden(G, 'rekenen', padNu(p)), rijVlot(G, 'rekenen', padNu(p))) ? padNu(p) : null;
+  const ladderRij = Object.keys(LADDERS).map(k => thema(k) && ladderNa(p, k, success ? themaSterren(G, k) : 0, rijAntwoorden(G, k, ladderNu(p, k)), rijVlot(G, k, ladderNu(p, k))) ? ladderNu(p, k) : null);
   const nieuweRij = [plusMinRij, ...ladderRij].find(Boolean) || null;
 
 
@@ -33085,23 +33139,12 @@ function ladderStap(p, k) {
 
 
 
-
-
-
+const RIJ_BIJNA = 0.9;
 const rijDeel = t => {
   if (!t) return 0;
   const shows = t.shows || 0, vragen = t.vragen || 0;
-  return Math.min(1, shows / PAD_MAX_SHOWS, Math.max(vragen / PAD_MAX_VRAGEN, shows / (2 * PAD_MAX_SHOWS)));
+  return Math.min(RIJ_BIJNA, shows / PAD_MAX_SHOWS, Math.max(vragen / PAD_REEKS, shows / (2 * PAD_MAX_SHOWS)));
 };
-
-
-
-function showsNog(t) {
-  const shows = (t && t.shows) || 0, vragen = (t && t.vragen) || 0;
-  const perShow = shows ? vragen / shows : 0;
-  const voorVragen = vragen >= PAD_MAX_VRAGEN ? 0 : perShow ? Math.ceil((PAD_MAX_VRAGEN - vragen) / perShow) : 0;
-  return Math.max(1, PAD_MAX_SHOWS - shows, Math.min(voorVragen, 2 * PAD_MAX_SHOWS - shows));
-}
 
 
 const metVul = (rij, deel) => rij.replace(/class="(chip )?fl-rij/, m => `style="--vul:${Math.round(100 * Math.min(1, Math.max(0, deel || 0)))}%" ${m}`);
@@ -33239,7 +33282,7 @@ function rekenLadderHtml(p) {
       rijen.push(flRij(' hier niveau-bezig', flAva(p), 'Alles door elkaar', tip));
     } else {
       const nu = stapNu(p);
-      rijen.push(...hierMetUitleg(metVul(flRij(' hier niveau-bezig', flAva(p), nu.naam, tip || flVb(nu.vb)), tip ? 1 : nu.deel), 'rekenen', p.pad && p.pad.rij === nuId ? p.pad : null));
+      rijen.push(...hierMetUitleg(metVul(flRij(' hier niveau-bezig', flAva(p), nu.naam, tip || flVb(nu.vb)), tip ? 1 : nu.deel), p, 'rekenen'));
       rijen.push(...vgKort(alle.slice(nr + 1).map((r, i) => flRij(` later${r.uit ? ' overgeslagen' : ''}`, nr + 2 + i, r.naam, flVb(r.vb))), 'stap', 'stappen'));
     }
   }
@@ -33260,7 +33303,7 @@ function themaLadderHtml(p, k) {
   if (nuId === 'alles') uit.push(flRij(' hier niveau-bezig', flAva(p), L.eind, ''));
   else {
     const nu = ladderStap(p, k);
-    uit.push(...hierMetUitleg(metVul(flRij(' hier niveau-bezig', flAva(p), nu.naam, flVb(nu.vb)), nu.deel), k, p[L.stand] && p[L.stand].rij === nuId ? p[L.stand] : null));
+    uit.push(...hierMetUitleg(metVul(flRij(' hier niveau-bezig', flAva(p), nu.naam, flVb(nu.vb)), nu.deel), p, k));
     uit.push(...vgKort(speel.slice(nr + 1).map((r, i) => flRij(' later', nr + 2 + i, r.naam, flVb(r.vb))), 'stap', 'stappen'));
   }
   return `<div class="fase-ladder vg-ladder">${uit.join('')}</div>`;
@@ -33274,18 +33317,16 @@ function themaLadderHtml(p, k) {
 
 
 
-
-
-function vgUitleg(t) {
-  const top = Math.max(0, PAD_GOED - ((t && t.goed) || 0));
-  const shows = showsNog(t);
-  return `<div class="vg-uitleg">Door na ${top} ${mv(top, 'show', 'shows')} foutloos${top > 1 ? ' op rij' : ''} · uiterlijk na ${shows}</div>`;
+function vgUitleg(p, k) {
+  if (!rijVast(rijStand(p, k))) return '<div class="vg-uitleg">Door zodra de nieuwe sommen lukken</div>';
+  return `<div class="vg-uitleg">Nog even oefenen${themaInst(p, k).makkelijk ? ' · met meer bekende vragen' : ''}</div>`;
 }
 
-function hierMetUitleg(rij, k, t) {
-  const open = setUitleg === k;
-  return [rij.replace('<div ', `<div role="button" tabindex="0" aria-expanded="${open}" data-uitleg="${k}" `).replace('class="fl-rij', `class="fl-rij${open ? ' uitleg-open' : ''}`)]
-    .concat(open ? vgUitleg(t) : []);
+function hierMetUitleg(rij, p, k) {
+  const vast = rijVast(rijStand(p, k)), open = vast || setUitleg === k;
+  const uit = rij.replace('class="fl-rij', `class="fl-rij${open ? ' uitleg-open' : ''}`);
+  return (vast ? [uit] : [uit.replace('<div ', `<div role="button" tabindex="0" aria-expanded="${open}" data-uitleg="${k}" `)])
+    .concat(open ? vgUitleg(p, k) : []);
 }
 
 

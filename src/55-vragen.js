@@ -305,56 +305,69 @@ function kiesStart(p) {
   const had = pad.slice(0, Math.max(0, tot)).filter(id => kan.includes(id));
   return [had.length ? had[had.length - 1] : kan[0]];
 }
-/* Na een rekenshow: een show verder op haar rij. Ze gaat door als ze hem kan --
-   minstens PAD_MIN_SHOWS shows erop en de laatste twee met drie sterren -- of
-   na PAD_MAX_SHOWS shows toch: zo is ze nooit trager dan toen elke stap één
-   wereld (acht shows) duurde. Wat ze nog lastig vindt komt daarna terug via de
-   zwakke sommen, niet doordat ze op de rij blijft hangen.
+/* Na een rekenshow: een show verder op haar rij. EEN RIJ IS PAS GEHAALD ALS ZE
+   HAAR EIGEN SOMMEN KAN. Er zijn drie wegen, en geen ervan gaat langs een kind
+   heen dat raadt:
+     vlot       één show foutloos en vlug (rijVlot), en op deze rij nog niets
+                gemist: ze kon dit al. Zonder dat laatste schoof een kind dat
+                raadt op één gelukkige show door
+     foutloos   minstens PAD_MIN_SHOWS shows, de laatste twee met drie sterren
+     rustig     PAD_MAX_SHOWS shows, ook zonder drie sterren
+   en voor de laatste twee moet het nieuwe van de rij erin zitten (rijKan).
 
-   Alleen een show met minstens PAD_TELT sterren telt als "een show op de rij".
-   Telde elke show mee, ook een mislukte, dan schoof een kind dat acht keer
-   strandde toch door naar zwaardere sommen -- terwijl de telmodus in dat geval
-   juist wacht, en na twee mislukte shows een fase terugzet (advanceCountStage).
-   Wie het redt, gaat even snel als altijd; wie strandt, blijft op zijn rij en
-   het spel maakt de sommen daar lichter (moeilijkheid). Terug naar een vorige
-   rij gaat rekenen niet: wat al klaar is blijft klaar.
+   HET NIEUWE VAN DE RIJ, NIET DE SHOW. Op "Over het tiental" is de helft van
+   een show 4 + 3: die houdt de sterren hoog, ook als ze elke som over het
+   tiental gokt. eigen zijn daarom de antwoorden van déze show op de vragen
+   die het nieuwe van de rij laten zien (vraagIsNieuw; true = in één keer goed,
+   zie rijAntwoorden): van de laatste PAD_REEKS hoogstens PAD_MIS missers. Tien
+   en geen zes: wie vier van de tien keer goed raadt, haalt vijf van de zes in
+   een paar weken wel eens, acht van de tien zo goed als nooit. Laat geen weg open die alleen shows of vragen telt:
+   dan staat er bij een ouder een ✓ naast iets wat ze niet kan.
 
-   EN GENOEG VRAGEN VAN DIE RIJ. Shows alleen zeggen niet genoeg: met zes
-   thema's aan krijgt een thema één of twee vragen per show, en dan was een
-   rij "gehaald" na drie shows -- het kalenderblad na twee vragen, de tafels
-   van 6 tot 9 na vijf. eigen zijn de antwoorden van déze show op de vragen
-   die het nieuwe van de rij laten zien (vraagIsNieuw; true = in één keer
-   goed, zie rijAntwoorden in 60-spel). Daarvan moeten er minstens
-   PAD_MIN_VRAGEN zijn, met van de laatste PAD_REEKS hoogstens één misser; de
-   weg "toch verder" wacht op PAD_MAX_VRAGEN (of, als de rij haar vragen niet
-   krijgt, op twee keer PAD_MAX_SHOWS shows). Met alleen rekenen aan zijn er na
-   twee shows al genoeg, en beslissen de shows zoals altijd. In de stand komen
-   twee tellers bij (vragen, reeks); een save zonder begint ze op nul.
+   Lukt het lang niet, dan staat ze VAST (rijVast): ze blijft, krijgt meer
+   sommen van de rijen ervoor (zie themaInst), en de ouder leest "nog even
+   oefenen". Eén uitzondering: krijgt ze de vragen van de rij gewoon niet (na
+   twee keer PAD_MAX_SHOWS shows nog geen PAD_REEKS), dan gaat ze door --
+   er is dan niets om op te wachten.
+
+   Alleen een show met minstens PAD_TELT sterren telt als "een show op de rij":
+   wie strandt, blijft, en het spel maakt de sommen lichter (moeilijkheid).
+   Terug naar een vorige rij gaat rekenen niet: wat al klaar is blijft klaar.
    Zonder eigen (een oude aanroep) telt alleen de show. */
 const PAD_MIN_SHOWS = 3, PAD_MAX_SHOWS = 8, PAD_GOED = 2, PAD_TELT = 2;
-const PAD_MIN_VRAGEN = 8, PAD_REEKS = 6, PAD_MAX_VRAGEN = 16;
+const PAD_REEKS = 10, PAD_MIS = 2, PAD_VAST_VRAGEN = 40, PAD_VLOT_VRAGEN = 3;
+// Zit het nieuwe van de rij erin? t: haar stand op de rij (p.pad of p[L.stand]).
+function rijKan(t) {
+  const reeks = t.reeks || [];
+  return reeks.length >= PAD_REEKS && reeks.filter(g => !g).length <= PAD_MIS;
+}
+/* Staat ze vast op deze rij? Genoeg shows, of genoeg vragen (een show met één
+   ster telt niet als show, maar haar vragen tellen wel), en het lukt nog niet. */
+function rijVast(t) {
+  return !!t && ((t.shows || 0) >= PAD_MAX_SHOWS || (t.vragen || 0) >= PAD_VAST_VRAGEN) && !rijKan(t);
+}
 // Eén show verder op een rij, voor het leerpad en elke ladder: true = de rij is gehaald.
-function rijVerder(t, sterren, eigen) {
+function rijVerder(t, sterren, eigen, vlot) {
   if (sterren >= PAD_TELT) t.shows++;
   t.goed = sterren >= 3 ? t.goed + 1 : 0;
   if (eigen) {
     t.vragen = (t.vragen || 0) + eigen.length;
     t.reeks = (t.reeks || []).concat(eigen.map(g => g ? 1 : 0)).slice(-PAD_REEKS);
   }
-  const vragen = t.vragen || 0, reeks = t.reeks || [];
-  const kan = !eigen || (vragen >= PAD_MIN_VRAGEN && reeks.length >= PAD_REEKS && reeks.filter(g => !g).length <= 1);
-  const toch = !eigen || vragen >= PAD_MAX_VRAGEN || t.shows >= 2 * PAD_MAX_SHOWS;
-  return (t.shows >= PAD_MIN_SHOWS && t.goed >= PAD_GOED && kan) || (t.shows >= PAD_MAX_SHOWS && toch);
+  if (vlot && sterren >= 3 && !(t.reeks || []).includes(0)) return true;
+  const kan = !eigen || rijKan(t);
+  const geenVragen = !!eigen && t.shows >= 2 * PAD_MAX_SHOWS && t.vragen < PAD_REEKS;
+  return (kan && ((t.shows >= PAD_MIN_SHOWS && t.goed >= PAD_GOED) || t.shows >= PAD_MAX_SHOWS)) || geenVragen;
 }
 // een rij die net begint: geen shows, geen vragen
 const rijNul = rij => ({ rij, shows: 0, goed: 0, vragen: 0, reeks: [] });
-function padNa(p, sterren, eigen) {
+function padNa(p, sterren, eigen, vlot) {
   const nu = padNu(p);
   if (nu === 'alles') return false;
   const pad = p.pad = p.pad || { klaar: [] };
   if (!Array.isArray(pad.klaar)) pad.klaar = [];
   if (pad.rij !== nu) Object.assign(pad, rijNul(nu));
-  if (!rijVerder(pad, sterren, eigen)) return false;
+  if (!rijVerder(pad, sterren, eigen, vlot)) return false;
   /* Klaar: deze rij, en alles ervoor op haar pad -- ook wat "vanaf" oversloeg.
      Zet de ouder "vanaf" daarna terug, dan hoeft ze dat niet alsnog te doen. */
   padRijen(p.settings).rijen.forEach(r => {
@@ -395,6 +408,16 @@ function rijAntwoorden(g, k, nu) {
   return g.qs.map((q, i) => i)
     .filter(i => (g.themaPlan ? g.themaPlan[i] : 'rekenen') === k && g.uitslag[i] && vraagIsNieuw(g.qs[i], nu))
     .map(i => g.uitslag[i] === 'goed');
+}
+/* Was dit een show van iemand die het al kon? Alles van dit thema in één keer
+   goed en vlug (g.vlot, zie antwoordGoed; één keer opkijken mag), met minstens
+   PAD_VLOT_VRAGEN vragen van de rij zelf. Vlug hoort erbij: foutloos op de
+   vingers geteld is goed, maar daar is de rij nog voor. */
+function rijVlot(g, k, nu) {
+  const mijn = g.qs.map((q, i) => i).filter(i => (g.themaPlan ? g.themaPlan[i] : 'rekenen') === k);
+  return rijAntwoorden(g, k, nu).length >= PAD_VLOT_VRAGEN
+    && mijn.every(i => g.uitslag[i] === 'goed')
+    && mijn.filter(i => !(g.vlot || [])[i]).length <= 1;
 }
 /* ================= = Thema's: wat ze oefent =================
    Rekenen is niet één ladder meer. Bovenaan haar pagina kiest de ouder wat ze
@@ -1186,13 +1209,13 @@ function ladderSpeelt(p, k) {
   const tot = nuId === 'alles' ? hi : L.idx[nuId];
   return { rijen: L.pad.filter((r, i) => i <= tot || klaar.has(r.id)), nu: nuId === 'alles' ? null : L.pad[tot] };
 }
-function ladderNa(p, k, sterren, eigen) {
+function ladderNa(p, k, sterren, eigen, vlot) {
   const L = LADDERS[k], nu = ladderNu(p, k);
   if (nu === 'alles') return false;
   const t = p[L.stand] = p[L.stand] || { klaar: [] };
   if (!Array.isArray(t.klaar)) t.klaar = [];
   if (t.rij !== nu) Object.assign(t, rijNul(nu));
-  if (!rijVerder(t, sterren, eigen)) return false;
+  if (!rijVerder(t, sterren, eigen, vlot)) return false;
   L.pad.slice(0, L.idx[nu] + 1).forEach(r => { if (!t.klaar.includes(r.id)) t.klaar.push(r.id); });
   Object.assign(t, rijNul(ladderNu(p, k)));
   return true;
@@ -1255,7 +1278,34 @@ function beurt(s, sleutel, lijst) {
   return stapel.pop();
 }
 // De vraagmaker van een thema (zie vraagInst, tafelInst, rijenInst).
-function themaInst(p, k) { return k === 'tafels' ? tafelInst(p) : k === 'rekenen' ? vraagInst(p) : rijenInst(p, k); }
+function themaInst(p, k) {
+  const inst = k === 'tafels' ? tafelInst(p) : k === 'rekenen' ? vraagInst(p) : rijenInst(p, k);
+  const makkelijk = !zelfGekozen(p.settings) && rijVast(rijStand(p, k)) ? instErvoor(p, k, inst) : null;
+  return makkelijk ? { ...inst, makkelijk } : inst;
+}
+// Haar stand op de rij waar ze nu op staat, bij thema k; null als ze er net is.
+function rijStand(p, k) {
+  const t = k === 'rekenen' ? p.pad : p[LADDERS[k].stand];
+  return t && t.rij && t.rij === (k === 'rekenen' ? padNu(p) : ladderNu(p, k)) ? t : null;
+}
+/* STAAT ZE VAST (rijVast), dan komt een deel van de verse vragen (VAST_MAKKELIJK)
+   uit wat ze al kon: dezelfde vraagmaker, maar zonder haar rij. Zo blijft een
+   show lukken terwijl ze op de rij blijft oefenen. Op de eerste rij is er niets
+   ervoor (null); daar maakt plafondNu de sommen kleiner. */
+const VAST_MAKKELIJK = 0.4;
+function instErvoor(p, k, inst) {
+  if (k === 'rekenen') {
+    const speel = padRijen(p.settings).rijen.filter(r => !r.uit);
+    const i = speel.findIndex(r => r.id === padNu(p));
+    return i > 0 ? { ...inst, ...padStand(p.settings, speel[i - 1].id, p.pad.klaar) } : null;
+  }
+  if (k === 'tafels') {
+    const tables = inst.tables.filter(t => !(inst.tafelNu || []).includes(t));
+    return tables.length ? { ...inst, tables, tafelNu: null } : null;
+  }
+  const rijen = inst.rijen.filter(r => r !== inst.nu);
+  return rijen.length ? { ...inst, rijen, nu: null } : null;
+}
 
 /* ---- De show mengen ---------------------------------------------------------
    Welk thema elke vraag van de show krijgt, vooraf: [k, k, ...].
@@ -2923,9 +2973,10 @@ function buildQuestion(p, lvl, g) {
   const mag = k => !net.includes(k) && !(al && al.has(k));
   // het thema van deze vraag (zie themaPlan), en zijn vraagmaker: haar rij op zijn ladder
   const k = g && g.themaPlan ? g.themaPlan[g.idx] : themasAan(p.settings)[0];
-  const s = (g && g.insts && g.insts[k]) || themaInst(p, k);
+  let s = (g && g.insts && g.insts[k]) || themaInst(p, k);
+  const makkelijk = s.makkelijk && Math.random() < VAST_MAKKELIJK ? s.makkelijk : null;   // ze staat vast (zie instErvoor)
   // geld komt niet uit de zwakke sommen: dat zijn sommen, en een bedrag is elke keer andere munten
-  if (PLAATJE.includes(s.thema)) return rijenVraag(s, net);
+  if (PLAATJE.includes(s.thema)) return rijenVraag(makkelijk || s, net);
   if (Math.random() < 0.35) {
     const wq = pickWeak(p, s, mag);
     if (wq) { if (al) al.add(wq.tmpl); return wq; }
@@ -2937,6 +2988,7 @@ function buildQuestion(p, lvl, g) {
   }
   // Zelf kiezen: elke vraag uit één aangevinkte rij (zie kiesInst)
   if (s.vrij) return kiesVraag(s, lvl, p.perf, net);
+  if (makkelijk) s = makkelijk;
   // getallen bouwen: vaak op zijn eigen rij, daarna af en toe (zie padStand)
   if (s.bouwen && Math.random() < (s.bouwen === 'vaak' ? BOUWEN_VAAK : BOUWEN_SOMS)) {
     /* De allereerste keer (het gouden "Nieuw", zie vraagIsNieuw) is het de

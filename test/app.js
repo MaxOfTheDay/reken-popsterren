@@ -225,7 +225,7 @@ const BRUG = `globalThis.__api = {
   RECENT_N, onthoudUitkomst, uitdagingStand, groeiMoment, cijfersBladHtml, wenPlafond, grensOmhoog, WEN_SHOWS, moeilijkheid,
   wereldAccent, planSpecials, plafondNu,
   // het leerpad: de rijen, waar ze staat, en hoe ze verder gaat
-  LEERPAD, PAD_IDX, PAD_MIN_SHOWS, PAD_MAX_SHOWS, PAD_TELT, PAD_MIN_VRAGEN, PAD_MAX_VRAGEN, rijVerder, rijAntwoorden, somPaar, vraagIsNieuw, padRijen, padTotOp, padBlok, padNu, padNa, padStand, padVanafRij, vraagInst, padUitOudeStap,
+  LEERPAD, PAD_IDX, PAD_MIN_SHOWS, PAD_MAX_SHOWS, PAD_TELT, PAD_REEKS, PAD_MIS, PAD_VAST_VRAGEN, rijVerder, rijKan, rijVast, rijVlot, rijStand, rijAntwoorden, somPaar, vraagIsNieuw, padRijen, padTotOp, padBlok, padNu, padNa, padStand, padVanafRij, vraagInst, padUitOudeStap,
   genTriple, genMissing, genChain, genBouwen,
   // Zelf kiezen: precies wat de ouder aanvinkt
   zelfGekozen, kiesRijen, kiesInst, kiesStart, kiesFasen, telFase,

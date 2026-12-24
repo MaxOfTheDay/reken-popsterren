@@ -1192,7 +1192,7 @@ function check(ok, label, detail) {
     await page.click('#settings-body [data-uitleg="rekenen"]');
     await page.waitForTimeout(150);
     t0 = await page.evaluate(() => ({ uitleg: (document.querySelector('.vg-uitleg') || {}).textContent || '', open: document.querySelector('[data-uitleg="rekenen"]').getAttribute('aria-expanded') }));
-    check(t0.uitleg === 'Door na 2 shows foutloos op rij · uiterlijk na 8' && t0.open === 'true', 'P · tik op haar stap: hoeveel shows foutloos, of uiterlijk', JSON.stringify(t0));
+    check(t0.uitleg === 'Door zodra de nieuwe sommen lukken' && t0.open === 'true', 'P · tik op haar stap: wanneer ze verder gaat', JSON.stringify(t0));
     await page.click('#settings-body [data-uitleg="rekenen"]');
     await page.waitForTimeout(150);
     check(!(await page.$('.vg-uitleg')), 'P · nog een tik: de uitleg is weg', '');
