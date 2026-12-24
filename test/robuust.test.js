@@ -23,7 +23,8 @@
  *      starten, en dat raakt alleen de stijl van dat ene element.
  *   B  wie vertrekt, neemt geen tikken meer aan. Een scherm dat wegvalt is
  *      inert (schermInert). Concreet: haar portret op de kaart en meteen een
- *      halte -- dat startte een show zonder ster en gaf een fout.
+ *      halte -- dat startte een show zonder ster en gaf een fout. En andersom:
+ *      "terug" in het ene beeldje dat naTik wacht, dan vervalt de tik.
  *   C  tikstormen: een paar rondes van willekeurige tikken met af en toe
  *      "terug", met een vast zaadje zodat een fout terug te spelen is. Geen
  *      enkele fout, en na afloop staat er precies één scherm, geen sluier
@@ -232,6 +233,23 @@ const doe = letter => !ZAKEN || ZAKEN.includes(letter);
       check(fouten.length === voor, 'B · portret en meteen een halte: geen fout', `${wacht} ms: ${fouten.slice(voor).join(' | ')}`);
       check(r.scherm === 'screen-profile', 'B · en je staat gewoon op de sterrenkeuze', `${wacht} ms: ${JSON.stringify(r)}`);
       check(r.inert === false, 'B · na de overgang is de kaart weer gewoon tikbaar', `${wacht} ms: ${JSON.stringify(r)}`);
+    }
+    /* Terug in hetzelfde beeldje als de tik: in de pagina zelf, want van buitenaf
+       is dat beeldje niet te raken (de tikstorm van C deed het één keer op tig). */
+    for (const knop of ['map-tournee-label', 'nav-dress', 'nav-tro']) {
+      await page.goto(APP_URL + '&demo&star=p1');
+      await rust(page);
+      const voor = fouten.length;
+      const tussen = await page.evaluate(id => {
+        document.getElementById(id).click();
+        backTarget()();   // wat popstate doet; history.back() zelf komt pas een taak later aan
+        return cur;
+      }, knop);
+      await page.waitForFunction(() => !tikWacht);
+      await rust(page);
+      const scherm = await page.evaluate(() => document.querySelector('.screen.active').id);
+      check(tussen === null && fouten.length === voor && scherm === 'screen-profile',
+        'B · terug in het beeldje na een tik: de tik vervalt, zonder fout', `${knop}: ${scherm}, ${fouten.slice(voor).join(' | ')}`);
     }
     await ctx.close();
   }

@@ -18845,11 +18845,17 @@ function schuifWacht() {
 
 
 
+
+
+
+
+
 let tikWacht = false;
 function naTik(fn) {
   if (tikWacht) return;
   tikWacht = true;
-  requestAnimationFrame(() => setTimeout(() => { tikWacht = false; fn(); }, 0));
+  const ster = cur;
+  requestAnimationFrame(() => setTimeout(() => { tikWacht = false; if (cur === ster) fn(); }, 0));
 }
 
 

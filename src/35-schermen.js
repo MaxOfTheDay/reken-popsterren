@@ -203,12 +203,18 @@ function schuifWacht() {
    wat er staat.
 
    De grendel: een tweede tik in dat ene beeldje doet niets, anders stapelen er
-   twee wissels op elkaar (zie ook kiesBezig bij de sterrenkeuze). */
+   twee wissels op elkaar (zie ook kiesBezig bij de sterrenkeuze).
+
+   En de tik hoort bij de ster van dat moment. Valt de terugknop van het toestel
+   precies in dat beeldje, dan staat het kind al op de sterrenkeuze en is er geen
+   ster meer (cur = null): de wissel die nog wachtte leest dan P().stars en gooit
+   een fout. Dan vervalt de tik. */
 let tikWacht = false;
 function naTik(fn) {
   if (tikWacht) return;
   tikWacht = true;
-  requestAnimationFrame(() => setTimeout(() => { tikWacht = false; fn(); }, 0));
+  const ster = cur;
+  requestAnimationFrame(() => setTimeout(() => { tikWacht = false; if (cur === ster) fn(); }, 0));
 }
 /* Welk tabblad is het: de klasse voor het oog, aria-current voor een schermlezer
    (die ziet het blauwe vlak niet), en --nav-i voor het vlak zelf, dat ernaartoe
