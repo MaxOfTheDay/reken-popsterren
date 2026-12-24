@@ -30,7 +30,8 @@
    Nooit vanaf file://, localhost of onder ?debug: dan kijkt er een mens of een
    test mee, en die ziet de fout zelf al in de console. Fouten uit een script van
    buiten (het meetscriptje, een browserextensie) komen als "Script error." zonder
-   bestand binnen; die tellen niet mee, ze zijn niet van ons.
+   bestand binnen; die tellen niet mee, ze zijn niet van ons. Een extensie die haar
+   script in de pagina zelf plakt krijgt wél ons adres mee: zie foutIngeplakt.
 
    FOUT_ADRES leeg = de melder staat uit.
 
@@ -56,6 +57,17 @@ function foutPlekUitStack(stack) {
     if (m && r.indexOf(location.host || '\u0000') !== -1) return (m[1] || 'index.html').replace(/\?.*$/, '') + ':' + m[2] + ':' + m[3];
   }
   return '';
+}
+
+// Een script dat een extensie of een app-browser in de pagina plakt (een
+// portemonnee, een donkere stand) draagt het adres van de pagina, op regel 1. Daar
+// staat bij ons alleen de doctype, dus zo'n fout is niet van ons.
+// Eén ding van ons meldt zich óók op regel 1: een on...-attribuut op een knop die pas
+// tijdens het spelen gemaakt is. Die herken je aan "onclick" in de stack, en die telt
+// mee. Zonder stack weten we het niet, en dan ook: liever een briefje te veel.
+function foutIngeplakt(bestand, regel, stack) {
+  if (+regel !== 1 || /\.js([?#]|$)/.test(String(bestand || ''))) return false;
+  return !!stack && !/\bon[a-z]+ ?[@(]/.test(String(stack));
 }
 
 // Het briefje zelf, zonder iets te versturen -- zuiver, zodat kern.test.js het kan
@@ -109,6 +121,7 @@ addEventListener('error', e => {
   // alleen fouten in een script van deze site: een plaatje dat niet laadt komt
   // hier niet langs (dat borrelt niet op), en "Script error." heeft geen bestand
   if (!e || !e.filename || e.filename.indexOf(location.origin) !== 0) return;
+  if (foutIngeplakt(e.filename, e.lineno, e.error && e.error.stack)) return;
   meldFout(e.message || (e.error && e.error.message), e.filename, e.lineno, e.colno);
 });
 addEventListener('unhandledrejection', e => {
@@ -116,6 +129,7 @@ addEventListener('unhandledrejection', e => {
   const bericht = r && r.message ? (r.name && r.message.indexOf(r.name) !== 0 ? r.name + ': ' : '') + r.message : r;
   const plek = r && r.stack ? foutPlekUitStack(r.stack) : '';
   const m = plek.match(/^(.*):(\d+):(\d+)$/);
+  if (m && foutIngeplakt(m[1], m[2], r.stack)) return;
   meldFout('belofte: ' + bericht, m ? m[1] : '', m ? m[2] : 0, m ? m[3] : 0);
 });
 

@@ -21,6 +21,9 @@ Een regelnummer zegt alleen iets samen met de versie: zoek de commit waarin
 `versie.txt` die afdruk kreeg (`git log -S <afdruk> -- versie.txt`) en kijk
 in díe `index.html` op die regel.
 
+Scripts die een extensie of app-browser in de pagina plakt melden zich op regel 1
+van `index.html`; die slaat de melder over (`foutIngeplakt`).
+
 De melder staat uit zolang `FOUT_ADRES` leeg is, en altijd vanaf `file://`,
 localhost en onder `?debug`. Nakijken op een echt toestel: open
 `https://www.rekensterren.be/?foutproef`. Dat gooit één opzettelijke fout
