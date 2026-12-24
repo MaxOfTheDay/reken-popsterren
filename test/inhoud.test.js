@@ -1478,6 +1478,11 @@ zaak('X', () => {
     'X · elke job draait op één vaste machine (ubuntu-<versie>, niet ubuntu-latest)', machines.join(', '));
   const sleutels = [...yml.matchAll(/key:\s*playwright-(\S+?)-\$\{\{/g)].map(m => m[1]);
   check(sleutels.length && sleutels.every(k => k === machine), 'X · de voorraadsleutel van Chromium noemt de machine', sleutels.join(', '));
+  // En elke job heeft een tijdslimiet: zonder laat GitHub een job die hangt zes uur
+  // staan, en dan blijft een PR "bezig" zonder dat iemand iets hoort.
+  const zonder = yml.slice(yml.indexOf('\njobs:')).split(/\n(?=  [\w-]+:\n)/).slice(1)
+    .filter(j => !/\n    timeout-minutes: \d+\n/.test(j)).map(j => j.trim().split(':')[0]);
+  check(!zonder.length, 'X · elke job in keuring.yml heeft een tijdslimiet (timeout-minutes)', zonder.join(', '));
   // Een suite die in stukken draait (zaken: in de matrix): samen draaien de
   // stukken elke zaak die de suite heeft (de koppen "/* ---- A ·").
   const perBestand = {};
