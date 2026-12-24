@@ -48,6 +48,14 @@
 # systeem hoort een eigen PR te zijn en niet ongemerkt mee te komen met
 # ubuntu-latest. inhoud zaak X kijkt het na; de voorraadsleutel van Chromium
 # noemt de machine, zodat een nieuwe machine ook een verse browser krijgt.
+#
+# Elke job heeft een tijdslimiet (timeout-minutes). Zonder geeft GitHub hem zes
+# uur, en op 23 december 2026 hingen er twee op het ophalen van Chromium: de PR
+# bleef dan gewoon "bezig", zonder rood en zonder mail. De limieten zijn ruim --
+# twee keer de langste suite, want wat omvalt draait nog eens -- dus wie eroverheen
+# gaat, hangt. Het installeren van de browser heeft een eigen, kortere limiet. Daarna
+# is "Re-run failed jobs" genoeg. live wacht zelf al tien minuten op de site.
+# inhoud zaak X kijkt na dat elke job een limiet heeft.
 name: keuring
 
 on:
@@ -68,6 +76,7 @@ concurrency:
 jobs:
   keuring:
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -119,6 +128,7 @@ jobs:
           - { suite: studio, bestand: studio }
     name: browser (${{ matrix.suite }})
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -137,9 +147,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu-26.04-${{ steps.pw.outputs.versie }}
       - if: steps.pwvoorraad.outputs.cache-hit != 'true'
+        timeout-minutes: 8
         run: npx playwright install --with-deps chromium
       # de browser lag er al; alleen de systeembibliotheken nog (uit Ubuntu, niet van Playwright)
       - if: steps.pwvoorraad.outputs.cache-hit == 'true'
+        timeout-minutes: 8
         run: npx playwright install-deps chromium
       - run: node test/alles.js ${{ matrix.bestand }}
         env:
@@ -149,6 +161,7 @@ jobs:
     if: always()
     needs: [keuring, browser]
     runs-on: ubuntu-26.04
+    timeout-minutes: 5
     steps:
       # overgeslagen (browser bij een merge op main) telt als goed, rood of afgebroken niet
       - run: |
@@ -172,6 +185,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: keuring
     runs-on: ubuntu-26.04
+    timeout-minutes: 25
     permissions:
       contents: read
       pages: write
@@ -206,6 +220,7 @@ jobs:
   beelden:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -226,9 +241,11 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-ubuntu-26.04-${{ steps.pw.outputs.versie }}
       - if: steps.pwvoorraad.outputs.cache-hit != 'true'
+        timeout-minutes: 8
         run: npx playwright install --with-deps chromium
       # de browser lag er al; alleen de systeembibliotheken nog (uit Ubuntu, niet van Playwright)
       - if: steps.pwvoorraad.outputs.cache-hit == 'true'
+        timeout-minutes: 8
         run: npx playwright install-deps chromium
       # main ernaast, in een eigen map: de opnames van allebei met de lijst schermen van deze PR
       - run: git worktree add ../basis origin/${{ github.base_ref }}
