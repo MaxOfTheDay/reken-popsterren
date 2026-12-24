@@ -2844,8 +2844,25 @@ zaak('GF', () => {
   dag++; onthoud(p, q, true, false); dag++; onthoud(p, q, true, true);
   const drieDagen = lees('5+8');
   onthoud(p, q, false);
-  check(eenDag === '{"k":1,"d":20000,"v":1}' && drieDagen === '{"k":3,"d":20002,"v":1}' && lees('5+8') === '{"k":1,"d":20002,"v":0}',
+  check(eenDag === '{"k":1,"d":20000,"v":1,"aan":0,"ooit":1}' && drieDagen === '{"k":3,"d":20002,"v":1,"aan":1,"ooit":1}' && lees('5+8') === '{"k":1,"d":20002,"v":0,"aan":1,"ooit":1}',
     'GF · twintig keer op een dag is één stap, drie dagen zijn er drie, en een misser haalt er twee af', [eenDag, drieDagen, lees('5+8')].join(' '));
+  // het lampje: zacht na één keer, vol na drie dagen en vlug, en nooit meer uit
+  const lamp = k => app.run('lampStand')(p, k), q2 = som('7 × 6 = @', 42, 'x'), gang = [lamp('6x7')], gaf = [];
+  for (const vlug of [true, true, false, true]) { gaf.push(onthoud(p, q2, true, vlug)); gang.push(lamp('6x7')); dag++; }
+  for (let i = 0; i < 4; i++) onthoud(p, q2, false);
+  check(gang.join() === '0,1,1,1,2' && gaf.join() === ',,,6x7' && lamp('6x7') === 2, 'GF · een lampje gaat zacht aan, vol na drie dagen als het vlug gaat, meldt zich één keer, en gaat nooit uit', gang + ' ' + gaf);
+  p.feiten['1+1'] = 2000031;   // van vóór de lampjes
+  check(lamp('1+1') === 1, 'GF · een som van vóór de lampjes staat er zacht', String(lamp('1+1')));
+  const terug = ['+', '-', 'x', ':'].flatMap(op => [[1, 1], [5, 8], [10, 10]].map(([a, b]) => a + op + b)).filter(k => { const f = app.run('feitSom')(k); return feit({ tmpl: f.som + ' = @', ans: f.ans, op: f.op, kind: 'classic' }) !== k; });
+  check(!terug.length, 'GF · de som bij een lampje hoort bij hetzelfde lampje', terug.join());
+  // de regels voor de ouder
+  p.settings.ops = ['+', '-']; p.feiten = {}; p.weak = {};
+  const kaart = () => app.run('hoofdHtml')(p, 'rekenen') + app.run('thuisHtml')(p, 'rekenen');
+  const leeg = kaart();
+  p.feiten = { '2+3': 2000037, '7+8': 2000024, '6+9': 2000014, '4+9': 2000024, '5-8': 2000024, '6x7': 2000037 };
+  p.weak = { '9 + 4 = @': { ans: 13, op: '+', w: 2 } };
+  const tekst = kaart().replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  check(!leeg && tekst === '|Uit het hoofd|+| 1 van 55|Vraag thuis eens|7 + 8|13 − 8|', 'GF · de ouder leest haar volle lampjes en twee sommen die bijna zover zijn, en niets zolang er niets is', leeg + ' ' + tekst);
   // de pauze
   const pauze = d => { p.laatst = d; return app.run('naPauze')(p); };
   check(!pauze(null) && !pauze(dag - 9) && pauze(dag - 10) && !pauze(dag + 400), 'GF · een pauze is tien dagen; wie nog nooit telde of een klok die terugsprong is er geen', '');

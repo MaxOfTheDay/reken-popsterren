@@ -1168,6 +1168,42 @@ function check(ok, label, detail) {
     await ctx.close();
   }
 
+  /* ================= R · Lichtjes =================
+     Een som die ze voor de derde dag kent, en vlug: zijn lampje gaat aan. Het staat
+     na de show onder haar podium, brandt in de kast, en een tik erop zegt de som. */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await cacheFonts(ctx);
+    const page = await ctx.newPage();
+    page.on('pageerror', e => pageErrors.push('PAGEERROR ' + e.message));
+    await page.goto(APP_URL + '&demo&star=p1');
+    await page.waitForFunction(() => typeof startLevel === 'function');
+    const show = weet => page.evaluate(async weet => {
+      const p = P(); Object.assign(p.settings, { ops: ['+', '-'], track: 'math', mode: 'kies' });
+      p.feiten = weet ? { '5+8': (dagNu() - 1) * 100 + 25 } : {};
+      startLevel(p.level); G.goldIdx = -1; G.idx = G.total - 1;
+      G.qs[G.idx] = { tmpl: '8 + 5 = @', ans: 13, op: '+', kind: 'classic', brug: true }; renderQuestion();
+      submitAnswer(13, null); endLevel(true);
+      return document.getElementById('end-licht').textContent;
+    }, weet);
+    const zonder = await show(false), met = await show(true);
+    check(zonder === '' && met === '5 + 8 = 13', 'R · ging er een lampje aan, dan staat het met zijn som onder haar podium, en anders niets', zonder + ' | ' + met);
+    await page.evaluate(() => { openTrophies(); document.querySelector('.licht-groep').scrollIntoView({ block: 'center' }); });
+    await page.waitForFunction(() => document.querySelector('.screen.active').id === 'screen-trophies' && !document.querySelector('.wegvallend'));
+    const muur = await page.evaluate(() => ({ lampen: document.querySelectorAll('.licht-muur .lamp').length, vol: document.querySelectorAll('.licht-muur .lamp.s2').length,
+      laatste: document.querySelector('#trophy-shelves > :last-child').classList.contains('licht-groep') }));
+    check(muur.lampen === 55 && muur.vol === 1 && muur.laatste, 'R · in de kast onderaan: vijfenvijftig lampjes, en dat ene brandt vol', JSON.stringify(muur));
+    const plek = await page.evaluate(() => { const r = document.querySelector('[data-som="5+8"]').getBoundingClientRect(); return [r.x + 3, r.y + 3]; });
+    await page.touchscreen.tap(...plek);
+    const getikt = await page.evaluate(() => document.querySelector('.licht-som').textContent + document.querySelectorAll('.licht-kring').length);
+    await page.evaluate(() => { document.querySelector('.licht-tekens [data-op="-"]').click(); document.querySelector('.licht-tekens [data-op="+"]').click(); });
+    const leeg = await page.evaluate(() => document.querySelector('.licht-som').textContent);
+    await page.focus('.licht-muur'); await page.keyboard.press('Enter');
+    const toets = await page.evaluate(() => document.querySelector('.licht-som').textContent);
+    check(getikt === '5 + 8 = 131' && leeg === '' && toets === '5 + 8 = 13', 'R · een tik, ook aan de rand van een lampje, zegt de som, en Enter ook', [getikt, leeg, toets].join(' | '));
+    await ctx.close();
+  }
+
   /* ---- Uitslag ---- */
   check(pageErrors.length === 0, 'geen fouten in de pagina', pageErrors.slice(0, 5).join(' | '));
   await browser.close();

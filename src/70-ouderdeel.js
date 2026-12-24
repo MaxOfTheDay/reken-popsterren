@@ -842,7 +842,7 @@ function themaKaart(p, k, groepen) {
   const pen = `<button class="kaart-pen${open ? ' aan' : ''}" type="button" data-kaart="${k}" aria-expanded="${open}" aria-label="${open ? 'Klaar' : naam + ' aanpassen'}">${open ? '✓' : '✏️'}</button>`;
   if (!open) {
     const grens = kaartGrens(p, k);
-    return `<div class="set-card vg-kaart thema-kaart niveau-blok${zelfGekozen(p.settings) ? ' zelf-blok' : ''}" data-kaart="${k}">${kaartKop(`${ico}${naam}`, (grens ? `<span class="kop-grens">${grens}</span>` : '') + pen)}${leesLadder(p, k)}${lastigHtml(p, k)}</div>`;
+    return `<div class="set-card vg-kaart thema-kaart niveau-blok${zelfGekozen(p.settings) ? ' zelf-blok' : ''}" data-kaart="${k}">${kaartKop(`${ico}${naam}`, (grens ? `<span class="kop-grens">${grens}</span>` : '') + pen)}${leesLadder(p, k)}${hoofdHtml(p, k)}${lastigHtml(p, k)}${thuisHtml(p, k)}</div>`;
   }
   const delen = [groepen.find(g => g.kaart === (k === 'tellen' ? 'pad' : k)).html];
   /* + − of × ÷ gaan open naar de kop, naast de ✓: klein, want aan of uit
@@ -966,6 +966,22 @@ function hierMetUitleg(rij, p, k) {
   const uit = rij.replace('class="fl-rij', `class="fl-rij${open ? ' uitleg-open' : ''}`);
   return (vast ? [uit] : [uit.replace('<div ', `<div role="button" tabindex="0" aria-expanded="${open}" data-uitleg="${k}" `)])
     .concat(open ? vgUitleg(p, k) : []);
+}
+/* UIT HET HOOFD, en VRAAG THUIS EENS: de twee regels om Lastig heen. De eerste
+   telt haar volle lampjes (zie lichtPlank in 50-kast), van de 55 per teken; de
+   tweede geeft twee sommen die bijna zover zijn, om aan tafel te vragen. Pas
+   als er iets te zeggen is: "0 van 55" in de eerste week leest als een slecht
+   rapport, terwijl een lampje gewoon drie dagen nodig heeft. */
+const opsAan = (p, k) => p.settings.track === 'count' ? [] : (LASTIG_OPS[k] || []).filter(o => p.settings.ops.includes(o));
+const LAMPEN = 55;
+function hoofdHtml(p, k) {
+  const vol = opsAan(p, k).map(op => [op, lampenVan(p, op).filter(s => lampStand(p, s) === 2).length]).filter(v => v[1]);
+  if (!vol.length) return '';
+  return `<div class="vg-regel"><span>Uit het hoofd</span>${vol.map(([op, n]) => `<span class="practice-chip stil"><b>${FEIT_TEKEN[op]}</b> ${n} van ${LAMPEN}</span>`).join('')}</div>`;
+}
+function thuisHtml(p, k) {
+  const sommen = vraagThuis(p, opsAan(p, k));
+  return sommen.length ? `<div class="vg-regel"><span>Vraag thuis eens</span>${sommen.map(t => `<span class="practice-chip stil">${t}</span>`).join('')}</div>` : '';
 }
 /* LASTIGE SOMMEN, onderaan het thema waar ze bij horen: + en − bij Rekenen,
    × en ÷ bij Tafels. Het spel oefent er extra op (p.weak). Hoogstens twee, en

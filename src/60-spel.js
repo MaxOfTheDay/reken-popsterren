@@ -77,6 +77,7 @@ function startLevel(lvl, eigenOvergang) {
         nieuwRij: nieuwTeTonen[cur] || null,   // wat er nieuw is sinds de vorige show (zie vraagIsNieuw)
         zacht: !count && naPauze(p),   // eerste show na een pauze: begint met wat ze kende
         typ: count || naPauze(p) ? [] : themasAan(s).filter(k => typKlaar(p, k)),   // deze thema's eindigen met typen
+        lampjes: [],     // sommen waarvan het lampje in deze show aanging, voor het eindscherm
         vlot: [],        // per vraag: vlug geantwoord? -- zie rijVlot
         uitslag: [] };   // per vraag: 'goed' | 'hint' | 'mis' -- zie showBalk
   // De kop zegt hetzelfde als de kaart: welke wereld, en de hoeveelste show erin.
@@ -1141,7 +1142,11 @@ function antwoordGoed(q, p, btnEl) {
   p.stats.correct++;
   // enkel een directe treffer telt als "beheerst" -- en zet het onderhoudsinterval
   // van een al geleerde som verder vooruit (zie toLearned/bumpLearned)
-  if (firstTry && !q.terug) { decWeak(p, q); bumpLearned(p, q); onthoudFeit(p, q, true, fastEnough(G.mode, G.spot)); }
+  if (firstTry && !q.terug) {
+    decWeak(p, q); bumpLearned(p, q);
+    const lampje = onthoudFeit(p, q, true, fastEnough(G.mode, G.spot));
+    if (lampje) G.lampjes.push(lampje);
+  }
   let gain = 2;
   const spot = G.spot > 0 || G.spotStil;
   if (firstTry && spot) gain += 1;       // spotlight-bonus enkel bij directe treffer
@@ -2192,6 +2197,7 @@ function endLevel(success) {
      binnengevlogen, en dan sprong de teller bij het omdraaien terug (276 in de
      show, 240 op de kaart) -- een kind zag diamanten verdwijnen. */
   telNu($('end-diamonds'), p.diamonds - (opbrengst - G.earned));
+  eindLicht(G.lampjes);
   const aankomst = eindKomtOp(success);
   telStraks($('end-diamonds'), p.diamonds, aankomst);
   eindWensVul(wens, aankomst);   // het streepje loopt vol als de diamanten landen
@@ -2332,6 +2338,7 @@ function eindKomtOp(success) {
   };
   op($('end-earn'), t.beloning, true);
   op($('end-milestone'), t.pil);
+  op($('end-licht'), t.pil, true);
   op(acties, t.knoppen);
   const vakje = $('end-earn').querySelector('.earn-chip');
   if (!vakje) return t.beloning;
@@ -2342,6 +2349,14 @@ function eindKomtOp(success) {
   return weg + DIA_AANKOMST;
 }
 
+/* Ging er in deze show een lampje aan (zie lichtPlank), dan staat het onder haar
+   podium, met zijn som. Alleen dan: geen lampje is geen nieuws. Gingen er meer aan,
+   dan de laatste, zonder teller: "6 × 7 = 42 +1" leest als een som. Ook na een show die net niet lukte, want
+   die som kent ze toch. */
+function eindLicht(lampjes) {
+  const vak = $('end-licht'), f = lampjes.length ? feitSom(lampjes[lampjes.length - 1]) : null;
+  vak.innerHTML = f ? `${lampSvg(2)}<span>${f.som} = ${f.ans}</span>` : '';
+}
 /* Het licht reageert op de sterren: bij elke ster die landt gloeit de bundel
    even op, samen met haar toon. Eén ster is één flits, drie sterren drie. Het
    was het enige op het eindscherm dat er bij één ster precies zo uitzag als bij

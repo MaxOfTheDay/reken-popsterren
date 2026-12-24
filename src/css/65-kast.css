@@ -801,3 +801,24 @@
   }
   .dip-ster { width: 56%; height: 56%; fill: var(--c-white); filter: drop-shadow(0 1px 0 rgba(150,90,0,.6)); }
   .dip-stempel.mist .dip-ster { filter: none; }
+  /* ===== Lichtjes ===== (zie lichtPlank in 50-kast)
+     Drie standen, en die verschillen in licht en niet alleen in kleur: uit is een
+     donker gat, zacht een gouden rand, vol een gouden bol met gloed en glans. Alles
+     staat stil: vijfenvijftig dingen die twinkelen is geen kast in rust. */
+  .licht-tekens { display: flex; gap: 8px; max-width: 340px; margin: 2px auto 12px; padding: 0 4px; }
+  .licht-tekens button {
+    flex: 1; min-height: var(--tik-kind); border: 0; border-radius: var(--r-md); cursor: pointer;
+    background: rgba(255,255,255,.08); color: var(--c-white); font-family: inherit; font-size: var(--tx-groot); font-weight: 700; line-height: 1;
+  }
+  .licht-tekens button[aria-pressed="true"] { background: var(--c-white); color: var(--purple-shadow); }
+  .licht-muur { display: block; width: 100%; max-width: 340px; margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-md); }
+  .licht-muur svg { display: block; width: 100%; height: auto; }
+  .licht-vak { fill: transparent; }
+  .lamp.s0 { fill: rgba(0,0,0,.3); stroke: rgba(255,255,255,.13); stroke-width: 1.5; }
+  .lamp.s1 { fill: rgba(255,215,64,.2); stroke: var(--gold-accent); stroke-opacity: .65; stroke-width: 2; }
+  .lamp.s2 { fill: var(--gold-accent); }
+  .lamp-gloed { fill: var(--gold-accent); opacity: .24; }
+  .lamp-glim { fill: var(--c-white); opacity: .85; }
+  .licht-kring { fill: none; stroke: var(--c-white); stroke-width: 2.5; }
+  .licht-som { min-height: 34px; margin-top: 6px; text-align: center; font-size: var(--tx-kop); font-weight: 700; line-height: 34px; }
+  .lamp-los { width: 32px; height: 32px; flex: none; }

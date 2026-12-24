@@ -1044,9 +1044,10 @@
     font-size: var(--tx-klein); font-weight: 600; color: var(--paper-ink-muted);
   }
   /* Lastige sommen, onderaan hun thema (zie lastigHtml) */
-  .vg-lastig { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 2px 0; padding-top: 10px; border-top: 1px solid var(--lavender-wash); }
-  .vg-lastig > span:first-child { margin-right: 2px; font-size: var(--tx-klein); font-weight: 700; color: var(--paper-ink-muted); }
-  .vg-lastig .practice-chip { padding: 3px 10px; font-size: var(--tx-klein); }
+  .vg-lastig, .vg-regel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 2px 0; padding-top: 10px; border-top: 1px solid var(--lavender-wash); }
+  :is(.vg-lastig, .vg-regel) > span:first-child { margin-right: 2px; font-size: var(--tx-klein); font-weight: 700; color: var(--paper-ink-muted); }
+  :is(.vg-lastig, .vg-regel) .practice-chip { padding: 3px 10px; font-size: var(--tx-klein); }
+  .vg-regel .practice-chip.stil { background: var(--lavender-wash); border-color: transparent; color: var(--purple-shadow); white-space: nowrap; }
   .vg-lastig .practice-chip.verborgen { display: none; }
   .vg-lastig .lastig-meer { cursor: pointer; font-family: inherit; background: var(--lavender-wash); border-color: transparent; color: var(--paper-ink-muted); }
   /* Haar cijfers, in het blad achter de staafjesknop (zie cijfersBladHtml): rijen

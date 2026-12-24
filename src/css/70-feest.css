@@ -326,6 +326,19 @@
     .end-actions .btn.soft { font-size: var(--tx-label); padding: 9px 16px; }
     .result-card .gold-pill { font-size: var(--tx-label); padding: 6px 13px; min-height: 30px; }
   }
+  /* Het lampje dat in deze show aanging (zie eindLicht): op de voorrand van haar
+     podium, tussen haar en de uitslag. Los van de kaart, dus die blijft even hoog. */
+  .end-licht {
+    position: absolute; left: 50%; bottom: -6px; z-index: 2; translate: -50% 0; pointer-events: none;
+    display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 6px; border-radius: var(--r-pill);
+    background: rgb(var(--nacht-0-rgb)); color: var(--c-white); font-size: var(--tx-sub); font-weight: 700; line-height: 1; white-space: nowrap;
+  }
+  .end-licht:empty { display: none; }
+  /* laag scherm: zij en haar podium zijn klein, dus het lampje ook, en iets lager zodat het podium te zien blijft */
+  @media (max-height: 740px) {
+    .end-licht { bottom: -12px; gap: 5px; padding: 2px 11px 2px 4px; font-size: var(--tx-label); }
+    .end-licht .lamp-los { width: 22px; height: 22px; }
+  }
   .result-stars span { display: inline-block; }
   /* gemiste ster: dof én kleurloos — zelfde taal als op de reiskaart */
   .result-stars .dim { opacity: .25; filter: grayscale(1); }
