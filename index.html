@@ -16686,6 +16686,8 @@ function defaultProfile(name, dress, opts) {
     perf: 0.5,
     weak: {},
     learned: {},
+    feiten: {},
+    laatst: null,
 
     opTrack: {},
     missRamp: { rung: 1, hot: 0 },
@@ -16855,6 +16857,7 @@ function SAVE_VORM() {
       recent: lijstVan(heelVan(0, 3)),
       weak: perSleutel(som({ w: heelVan(0, 6) })),
       learned: perSleutel(som({ iv: isTeller, due: isTeller })),
+      feiten: perSleutel(isTeller), laatst: v => v === null ? null : isTeller(v),
       opTrack: perSleutel(metBegin(kaartVan({ n: isTeller, acc: isDeel, fast: isDeel, paused: isJaNee,
         unlockStap: v => v === null ? null : isTeller(v), unlockRound: v => v === null ? null : isTeller(v) }), { n: 0, acc: 0.5 })),
       missRamp: metBegin(kaartVan({ rung: heelVan(1, 2), hot: isTeller }), { rung: 1, hot: 0 }),
@@ -17018,6 +17021,8 @@ function migrate(p) {
 
 
   if (!p.learned) p.learned = {};
+  if (!p.feiten) p.feiten = {};
+  if (p.laatst === undefined) p.laatst = null;
 
 
 
@@ -28543,6 +28548,64 @@ function somInRij(getallen, e, r) {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+const FEIT_TOP = 5;
+const feitLees = n => ({ k: Math.min(FEIT_TOP, Math.floor(n / 10) % 10), d: Math.floor(n / 100), v: n % 10 ? 1 : 0 });
+const feitSchrijf = e => e.d * 100 + e.k * 10 + e.v;
+
+function dagNu() { const t = new Date(); return Math.floor((t - t.getTimezoneOffset() * 60000) / 86400000); }
+function feitVan(q) {
+  const m = q.kind === 'classic' && String(q.tmpl).match(/^(\d+) \S (\d+) = @$/);
+  if (!m) return null;
+  const erbij = q.op === '+' || q.op === 'x';
+  const delen = [erbij ? +m[1] : q.ans, +m[2]].sort((a, b) => a - b);
+  return delen[0] >= 1 && delen[1] <= 10 ? delen.join(q.op) : null;
+}
+function onthoudFeit(p, q, goed, vlug) {
+  const sleutel = feitVan(q);
+  if (!sleutel) return;
+  const e = feitLees(p.feiten[sleutel] || 0), dag = dagNu();
+  if (!goed) e.k = Math.max(0, e.k - 2);
+  else if (e.d !== dag || !e.k) e.k = Math.min(FEIT_TOP, e.k + 1);
+  e.d = dag; e.v = goed && vlug ? 1 : 0;
+  p.feiten[sleutel] = feitSchrijf(e);
+}
+
+
+
+
+
+
+const PAUZE_DAGEN = 10, ZACHT_BEGIN = 3, ZACHT_MAKKELIJK = 0.6;
+const naPauze = p => p.laatst != null && dagNu() - p.laatst >= PAUZE_DAGEN;
+
+function pickBekend(p, s, mag) {
+  const tekens = { '+': '+', '-': '−', x: '×', ':': ':' };
+  for (const [sleutel, e] of Object.entries(p.feiten).map(([sleutel, n]) => [sleutel, feitLees(n)]).filter(f => f[1].k > 0).sort((a, b) => a[1].d - b[1].d || b[1].k - a[1].k)) {
+    const m = sleutel.match(/^(\d+)([+\-x:])(\d+)$/);
+    if (!m) continue;
+    const op = m[2], paar = [+m[1], +m[3]];
+    for (const [a, b] of Math.random() < 0.5 ? [paar, paar.slice().reverse()] : [paar.slice().reverse(), paar]) {
+      const som = op === '+' ? [a, b, a + b] : op === '-' ? [a + b, b, a] : op === 'x' ? [a, b, a * b] : [a * b, b, a];
+      const tmpl = `${som[0]} ${tekens[op]} ${b} = @`;
+      if (pastNog(tmpl, { ans: som[2], op }, s) && (!mag || mag(tmpl, sleutel))) return { tmpl, ans: som[2], op, kind: 'classic', brug: (op === '+' || op === '-') && overTiental(...som, op) };
+    }
+  }
+  return null;
+}
+
+
+
 function pickRefresh(p, s, mag) {
   if (!p.learned) return null;
   const now = qClock(p);
@@ -28591,10 +28654,16 @@ function buildQuestion(p, lvl, g) {
 
   const k = g && g.themaPlan ? g.themaPlan[g.idx] : themasAan(p.settings)[0];
   let s = (g && g.insts && g.insts[k]) || themaInst(p, k);
-  const makkelijk = s.makkelijk && Math.random() < VAST_MAKKELIJK ? s.makkelijk : null;
+  const zacht = g && g.zacht, begin = zacht && g.idx < ZACHT_BEGIN;
+  const lichter = s.makkelijk || (zacht && !zelfGekozen(p.settings) ? instErvoor(p, k, s) : null);
+  const makkelijk = lichter && (begin || Math.random() < (zacht ? ZACHT_MAKKELIJK : VAST_MAKKELIJK)) ? lichter : null;
 
   if (PLAATJE.includes(s.thema)) return rijenVraag(makkelijk || s, net);
-  if (Math.random() < 0.35) {
+  if (begin) {
+    const bq = pickBekend(p, makkelijk || s, (t, sleutel) => mag(t) && mag(sleutel) && !p.weak[t]);
+    if (bq) { if (al) al.add(bq.tmpl).add(feitVan(bq)); return bq; }
+  }
+  if (!begin && Math.random() < 0.35) {
     const wq = pickWeak(p, s, mag);
     if (wq) { if (al) al.add(wq.tmpl); return wq; }
   }
@@ -28985,7 +29054,8 @@ function startLevel(lvl, eigenOvergang) {
         klaarBijStart: (p.readyTrophies || []).slice(),
         missShown: 0, chainShown: 0, missDirty: false, chainDirty: false, countGood: 0, countSeen: 0,
         nieuwRij: nieuwTeTonen[cur] || null,
-        typ: count ? [] : themasAan(s).filter(k => typKlaar(p, k)),
+        zacht: !count && naPauze(p),
+        typ: count || naPauze(p) ? [] : themasAan(s).filter(k => typKlaar(p, k)),
         vlot: [],
         uitslag: [] };
 
@@ -30050,7 +30120,7 @@ function antwoordGoed(q, p, btnEl) {
   p.stats.correct++;
 
 
-  if (firstTry && !q.terug) { decWeak(p, q); bumpLearned(p, q); }
+  if (firstTry && !q.terug) { decWeak(p, q); bumpLearned(p, q); onthoudFeit(p, q, true, fastEnough(G.mode, G.spot)); }
   let gain = 2;
   const spot = G.spot > 0 || G.spotStil;
   if (firstTry && spot) gain += 1;
@@ -30177,6 +30247,7 @@ function antwoordFout(q, p, val, btnEl) {
   if (!q.terug) {
     updatePerf(p, false, false);
     telThema(p, false);
+    onthoudFeit(p, q, false);
     incWeak(p, q);
     demoteLearned(p, q);
   }
@@ -30750,6 +30821,7 @@ function stapSleutel(p) {
 
 
 function onthoudUitkomst(p, sterren, stap) {
+  p.laatst = dagNu();
   p.recent = (p.recent || []).concat(sterren).slice(-RECENT_N);
   if (stap == null) return;
   if (!p.stap || p.stap.id !== stap) p.stap = { id: stap, n: 0 };

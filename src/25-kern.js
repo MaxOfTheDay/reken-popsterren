@@ -869,6 +869,8 @@ function defaultProfile(name, dress, opts) {
     perf: 0.5,  // lopende inschatting van vaardigheid (0..1), stuurt de moeilijkheid bij
     weak: {},   // zwakke sommen: "7 × 8 = @" -> { ans, op, w } om gericht te herhalen
     learned: {},// geoefende sommen in onderhoud: "7 × 8 = @" -> { ans, op, iv, due }
+    feiten: {}, // elke som die ze uit het hoofd moet kennen: hoe goed, en wanneer het laatst (zie onthoudFeit)
+    laatst: null, // de dag van haar laatste show (zie dagNu), voor een zachte eerste show na een pauze
     // per-bewerking-beheersing (klaarheid extra uitdagingen) + frequentie-trappen
     opTrack: {},                                    // op -> { n, acc, paused, unlockStap }
     missRamp: { rung: 1, hot: 0 },                  // zoek-het-getal: 1 of 2 per optreden
@@ -1038,6 +1040,7 @@ function SAVE_VORM() {
       recent: lijstVan(heelVan(0, 3)),
       weak: perSleutel(som({ w: heelVan(0, 6) })),
       learned: perSleutel(som({ iv: isTeller, due: isTeller })),
+      feiten: perSleutel(isTeller), laatst: v => v === null ? null : isTeller(v),
       opTrack: perSleutel(metBegin(kaartVan({ n: isTeller, acc: isDeel, fast: isDeel, paused: isJaNee,
         unlockStap: v => v === null ? null : isTeller(v), unlockRound: v => v === null ? null : isTeller(v) }), { n: 0, acc: 0.5 })),
       missRamp: metBegin(kaartVan({ rung: heelVan(1, 2), hot: isTeller }), { rung: 1, hot: 0 }),
@@ -1201,6 +1204,8 @@ function migrate(p) {
   // bestaande spelers beginnen met een lege onderhoudslijst; die vult zich vanzelf
   // zodra ze weer sommen goed maken (geen terugwerkende kracht)
   if (!p.learned) p.learned = {};
+  if (!p.feiten) p.feiten = {};
+  if (p.laatst === undefined) p.laatst = null;
   /* oude zwakke-sleutels ("3 + 4") naar het nieuwe sjabloonformaat ("3 + 4 = @").
      Dit hing aan een else achter p.learned, en dan kreeg een heel oude save de
      omzetting pas bij de tweede keer laden. Elke keer mag: wat al een @ heeft,
