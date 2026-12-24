@@ -1738,7 +1738,7 @@ function importInvoerHtml() {
    Voor ouders uitkomt (ouderLinkLees). De ?van= op de link zegt over/ dat je
    uit het spel komt: dan staat daar "← Terug" en niet "Speel meteen". */
 const OVER_URL = 'https://www.rekensterren.be/over/';
-/* DRIE RIJEN, ÉÉN VORM. Elke rij is een korte zin zonder vraagteken, en elk
+/* ALLE RIJEN ÉÉN VORM. Elke rij is een korte zin zonder vraagteken, en elk
    icoon is iets anders: een vraag tussen twee zinnen las als een rommeltje, en
    💌 (delen) en ✉️ (mailen) onder elkaar waren twee keer dezelfde envelop. Daarom
    ⭐ voor het spel zelf en 💬 voor iets zeggen. Een regel met © of de versie
@@ -1754,6 +1754,9 @@ function overKaartHtml() {
       </button>
       <a class="gear-item" id="set-mail" href="${mailAdres()}">
         <span class="gi-ico" aria-hidden="true">💬</span><span class="gi-label">Idee of foutje melden</span><span class="gi-pijl" aria-hidden="true">›</span>
+      </a>
+      <a class="gear-item" id="set-privacy" href="over/privacy.html?van=ouders">
+        <span class="gi-ico" aria-hidden="true">🔒</span><span class="gi-label">Privacy</span><span class="gi-pijl" aria-hidden="true">›</span>
       </a>
     </div>`;
 }
@@ -1777,8 +1780,9 @@ function mailAdres() {
     + '&body=' + encodeURIComponent('\n\n\n-- \n' + voet);
 }
 // Naar over/: eerst bewaren (we verlaten de pagina), en zonder net niet weg.
-// Twee ingangen met dezelfde handler: de rij onder het overzicht (set-over) en de
-// stille regel op het lege beginscherm (over-hint, in de markup van index.html).
+// Drie ingangen met dezelfde handler: de rijen onder het overzicht (set-over en
+// set-privacy, naar over/privacy.html) en de stille regel op het lege beginscherm
+// (over-hint, in de markup van index.html).
 function naarOver(e) {
   if (navigator.onLine === false) {
     e.preventDefault();
@@ -1787,7 +1791,7 @@ function naarOver(e) {
   }
   save();
   // history.state blijft staan: dat is de wacht van de terugknop (= Terug)
-  if (e.currentTarget && e.currentTarget.id === 'set-over') {
+  if (e.currentTarget && /^set-(over|privacy)$/.test(e.currentTarget.id)) {
     try { history.replaceState(history.state, '', location.href.split('#')[0] + '#ouders'); } catch (e2) { /* dan het beginscherm */ }
   }
 }
@@ -2478,6 +2482,7 @@ function bindSettings(p, s) {
   on('set-export', 'onclick', exportData);
   on('set-deel', 'onclick', deelOver);
   on('set-over', 'onclick', naarOver);
+  on('set-privacy', 'onclick', naarOver);
   on('set-import-file', 'onchange', e => {
     if (e.target.files[0]) importData(e.target.files[0]);
     e.target.value = '';   // zelfde bestand opnieuw kunnen kiezen

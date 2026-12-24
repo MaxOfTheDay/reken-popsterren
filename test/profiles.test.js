@@ -211,6 +211,19 @@ function check(ok, label, detail) {
     await page.waitForTimeout(900);
     const herlaad = await page.evaluate(() => document.querySelector('.screen.active').id);
     check(herlaad === 'screen-settings', 'het spel op #ouders opent meteen Voor ouders', herlaad);
+    // Privacy: uit Voor ouders en terug, en via de over-pagina twee stappen terug
+    await page.click('#set-privacy');
+    await page.waitForURL(/over\/privacy\.html\?van=ouders/);
+    await page.click('#terug');
+    await page.waitForFunction(() => { const s = document.querySelector('.screen.active'); return s && s.id === 'screen-settings'; }, null, { timeout: 5000 })
+      .then(() => check(true, 'Terug van Privacy staat weer in Voor ouders', ''), e => check(false, 'Terug van Privacy staat weer in Voor ouders', e.message));
+    await page.click('#set-over');
+    await page.waitForURL(/over\/index\.html\?van=ouders/);
+    await page.click('a[href^="privacy.html"]');
+    await page.waitForURL(/over\/privacy\.html\?van=over/);
+    await page.click('#terug');
+    await page.waitForURL(/over\/index\.html\?van=ouders/);
+    check((await zicht()).terug, 'Terug van Privacy via over/: weer op over/, met Terug naar het spel', page.url());
     // via een gedeelde link: geen Terug
     await page.goto(spel.split('?')[0].replace(/index\.html$/, '') + 'over/index.html');
     const link = await zicht();

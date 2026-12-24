@@ -167,9 +167,9 @@
 
   .eind { text-align: center; }
   /* delen hoort erbij, maar is niet waarvoor je hier bent: een stille knop onderaan */
-  .voet { margin-top: 44px; display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .voet { margin-top: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; }
   .stil { font: inherit; font-weight: 600; font-size: 15px; color: var(--zacht); background: none; cursor: pointer;
-    border: 1px solid var(--vlak-rand); border-radius: 999px; padding: 9px 16px; }
+    border: 1px solid var(--vlak-rand); border-radius: 999px; padding: 9px 16px; text-decoration: none; white-space: nowrap; }
   .voet img { width: 60px; height: 60px; border-radius: 6px; opacity: .85; display: block; }
   /* op een telefoon scan je geen QR-code van je eigen scherm */
   @media (max-width: 640px) { .voet img { display: none; } }
@@ -253,6 +253,7 @@
 
   <footer class="voet">
     <button class="stil" type="button" id="deel">💌 Rekensterren delen</button>
+    <a class="stil" href="privacy.html?van=over">🔒 Privacy</a>
     <img src="qr.svg" alt="QR-code naar deze pagina" width="60" height="60">
   </footer>
   <p id="deel-uit" role="status"></p>
