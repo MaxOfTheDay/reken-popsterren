@@ -226,11 +226,80 @@ function renderShelves() {
     groep.appendChild(grid);
     wrap.appendChild(groep);
   });
+  const lichtjes = lichtPlank(p);
+  if (lichtjes) wrap.appendChild(lichtjes);
   justClaimed = null;   // shimmer geldt maar voor deze ene render
   kastBalk(null);       // de kaartjes zijn nieuw, dus is er niets meer getikt
   kastZichtVolg();      // alleen wat in beeld staat glanst (zie kastZichtVolg)
   save();
   updateTroDot();
+}
+/* ================= Lichtjes: wat ze uit het hoofd kent =================
+   Voor elke som die ze uit het hoofd hoort te kennen één lampje (zie HET LAMPJE bij
+   het geheugen per som). Vijfenvijftig per teken, in een piramide: bovenaan 1 + 1,
+   elke rij heeft er een bij, onderaan alles met tien. Zo staan de makkelijke
+   boven en groeit het licht naar beneden.
+
+   ÉÉN KNOP EN GEEN VIJFENVIJFTIG. Een lampje is op een telefoon dertig pixels, te
+   klein om los aan te tikken (--tik-kind). Dus is de hele piramide de knop, en
+   sluiten de vakken om de lampjes op elkaar aan (.licht-vak): een tik is altijd
+   raak, op het dichtstbijzijnde. Met het toetsenbord gaat Enter naar het volgende
+   lampje dat brandt.
+
+   Geen teller en geen prijs: het lampje is de beloning, en hoeveel er branden zie
+   je. Wie wordt voorgelezen krijgt het aantal wel (aria-label). */
+let lichtTeken = null, lichtKies = null;   // het teken dat openstaat en het getikte lampje
+const LICHT_RIJEN = 10;
+const lampSvg = stand => `<svg class="lamp-los" viewBox="0 0 32 32" aria-hidden="true">${lampVorm(16, 16, stand)}</svg>`;
+function lampVorm(x, y, stand) {
+  const bol = `<circle class="lamp s${stand}" cx="${x}" cy="${y}" r="${stand === 2 ? 11 : 10}"/>`;
+  return stand === 2 ? `<circle class="lamp-gloed" cx="${x}" cy="${y}" r="15.5"/>${bol}<circle class="lamp-glim" cx="${x - 3.5}" cy="${y - 4}" r="2.6"/>` : bol;
+}
+// Welke piramides er staan: wat ze nu oefent, en wat ze al eens kon.
+function lichtTekens(p) {
+  const nu = p.settings.track === 'count' ? [] : p.settings.ops;
+  return Object.keys(FEIT_TEKEN).filter(op => nu.includes(op) || lampenVan(p, op).some(k => lampStand(p, k)));
+}
+function lichtMuur(p, op) {
+  let s = '', kring = '';
+  for (let b = 1; b <= LICHT_RIJEN; b++) for (let a = 1; a <= b; a++) {
+    const sleutel = a + op + b, x = 165 + (a - (b + 1) / 2) * 33, y = b * 32 - 15;
+    s += lampVorm(x, y, lampStand(p, sleutel)) + `<rect class="licht-vak" data-som="${sleutel}" x="${x - 16.5}" y="${y - 16}" width="33" height="32"/>`;
+    if (sleutel === lichtKies) kring = `<circle class="licht-kring" cx="${x}" cy="${y}" r="14.5"/>`;
+  }
+  return `<svg viewBox="0 0 330 322" aria-hidden="true">${s}${kring}</svg>`;
+}
+function lichtPlank(p) {
+  const tekens = lichtTekens(p);
+  if (!tekens.length) return null;
+  if (!tekens.includes(lichtTeken)) lichtTeken = tekens[0];
+  lichtKies = null;
+  const groep = document.createElement('section');
+  groep.className = 'kast-groep licht-groep';
+  const teken = () => {
+    const vol = lampenVan(p, lichtTeken).filter(k => lampStand(p, k) === 2).length, som = lichtKies && feitSom(lichtKies);
+    groep.innerHTML = `<div class="groep-kop"><span class="groep-ico" aria-hidden="true">✨</span><div class="groep-tekst"><div class="groep-naam">Lichtjes</div></div></div>`
+      + (tekens.length > 1 ? `<div class="licht-tekens">${tekens.map(op => `<button type="button" data-op="${op}" aria-pressed="${op === lichtTeken}" aria-label="${{ '+': 'Plus', '-': 'Min', x: 'Keer', ':': 'Delen' }[op]}">${FEIT_TEKEN[op]}</button>`).join('')}</div>` : '')
+      + `<button type="button" class="licht-muur" aria-label="${vol} lampjes aan">${lichtMuur(p, lichtTeken)}</button>`
+      + `<div class="licht-som" role="status">${som ? `${som.som} = ${som.ans}` : ''}</div>`;
+    groep.querySelectorAll('button').forEach(b => b.onclick = tik);
+  };
+  const tik = e => {
+    const op = e.target.closest('[data-op]'), muur = e.target.closest('.licht-muur'), vak = e.target.closest('[data-som]');
+    let focus = null;
+    if (op) { lichtTeken = op.dataset.op; lichtKies = null; focus = `[data-op="${lichtTeken}"]`; }
+    else if (vak) { lichtKies = vak.dataset.som; focus = '.licht-muur'; }
+    else if (muur && !e.detail) {   // toetsenbord: geen plek, dus het volgende lampje dat brandt
+      const aan = [...groep.querySelectorAll('[data-som]')].map(v => v.dataset.som).filter(k => lampStand(p, k));
+      if (!aan.length) return;
+      lichtKies = aan[(aan.indexOf(lichtKies) + 1) % aan.length]; focus = '.licht-muur';
+    } else return;
+    sndClick();
+    teken();
+    groep.querySelector(focus).focus({ preventScroll: true });
+  };
+  teken();
+  return groep;
 }
 /* Enkelvoud voor "Nog 1 ..."; alleen waar het meervoud lelijk zou staan.
 

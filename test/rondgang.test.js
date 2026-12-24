@@ -920,9 +920,10 @@ const SPEL_URL = APP_URL.replace('?debug', '');
   check(r.balken === 0, 'en er staat geen losse voortgangsbalk op het scherm', r.balken);
   /* Oktober 2026: de stand per plank is weg -- de 🏆 in de kop telt al. */
   // vijf sinds oktober 2026: Nieuwe sommen kwam erbij (een verse ster tot 20 ziet hem);
-  // vier sinds alle medailles die meegroeien samen staan (zie TROPHY_SHELVES)
-  check(r.panelen === 0 && r.groepen === 4 && r.groepTelling === 0,
-    'de vier groepen staan als kopregel zonder eigen stand, niet als paneel', JSON.stringify(r));
+  // vier sinds alle medailles die meegroeien samen staan (zie TROPHY_SHELVES),
+  // en vijf met de plank Lichtjes eronder (lichtPlank)
+  check(r.panelen === 0 && r.groepen === 5 && r.groepTelling === 0,
+    'de vijf groepen staan als kopregel zonder eigen stand, niet als paneel', JSON.stringify(r));
   check(r.rangStrook === 0, 'de kast eindigt bij de trofeeën, zonder ster-statusstrook', r.rangStrook);
   /* De horizon: de perfecte plank toont wat je hebt plus de werelden tot aan
      laatsteZichtbareWereld -- dezelfde grens als de reis -- en daarboven één
@@ -1440,10 +1441,11 @@ const SPEL_URL = APP_URL.replace('?debug', '');
     });
     await g.goto(SPEL_URL);
     await g.evaluate(() => {
-      // de pop op de kaart, in klassen: 'dancing move-huppel' of 'idle'
+      /* de pop op de kaart, in klassen: 'dancing move-huppel' of 'idle'. Knipperen
+         doet ze op een toevallig moment en is geen pasje, dus dat telt niet mee. */
       window.__ster = () => {
         const el = document.querySelector('#tour-map .tour-hero .avatar-holder');
-        return el ? el.className : '(geen ster op de kaart)';
+        return el ? el.className.replace(/\s*\bknipoog\b/, '') : '(geen ster op de kaart)';
       };
     });
     // de huppel begint op MOTION.totaal en duurt HUPPEL.duur: hier zit hij er middenin

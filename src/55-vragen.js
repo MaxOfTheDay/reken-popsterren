@@ -2961,12 +2961,20 @@ function somInRij(getallen, e, r) {
      v  1 als het die laatste keer vlug ging (fastEnough)
    5 + 8 en 8 + 5 zijn dezelfde som; 13 − 5 en 13 − 8 ook, maar dat is een
    andere dan de plussom: erbij weten is nog niet eraf weten. Zo zijn het er
-   hoogstens een paar honderd. In de opslag is elke som één getal (d, k en v achter
-   elkaar, zie feitLees), want dit gaat bij elk antwoord mee in save(). Sommen boven de twintig
-   staan er niet in: die rekent ze uit, met deze. */
-const FEIT_TOP = 5;
-const feitLees = n => ({ k: Math.min(FEIT_TOP, Math.floor(n / 10) % 10), d: Math.floor(n / 100), v: n % 10 ? 1 : 0 });
-const feitSchrijf = e => e.d * 100 + e.k * 10 + e.v;
+   hoogstens een paar honderd. Sommen boven de twintig staan er niet in: die
+   rekent ze uit, met deze.
+   HET LAMPJE (zie lichtPlank in 50-kast): zacht zodra ze hem één keer had, en vol
+   vanaf LICHT_K dagen als het de laatste keer ook vlug ging. Een lampje gaat nooit
+   meer uit of terug: k zakt wel, en dan oefent het spel hem weer, maar wat ze
+   verdiende blijft staan. Daarom zijn dat twee eigen vlaggen (ooit, aan).
+   IN DE OPSLAG is elke som één getal, want dit gaat bij elk antwoord mee in
+   save(): de dag, dan k, dan v + 2 × aan + 4 × ooit. */
+const FEIT_TOP = 5, LICHT_K = 3;
+function feitLees(n) {
+  const k = Math.min(FEIT_TOP, Math.floor(n / 10) % 10), vlag = n % 10;
+  return { k, d: Math.floor(n / 100), v: vlag & 1, aan: vlag & 2 ? 1 : 0, ooit: vlag & 4 || k ? 1 : 0 };
+}
+const feitSchrijf = e => e.d * 100 + e.k * 10 + e.v + 2 * e.aan + 4 * e.ooit;
 // De dag als doorlopend nummer, in haar eigen tijd: na middernacht is het een nieuwe dag.
 function dagNu() { const t = new Date(); return Math.floor((t - t.getTimezoneOffset() * 60000) / 86400000); }
 function feitVan(q) {
@@ -2976,14 +2984,43 @@ function feitVan(q) {
   const delen = [erbij ? +m[1] : q.ans, +m[2]].sort((a, b) => a - b);
   return delen[0] >= 1 && delen[1] <= 10 ? delen.join(q.op) : null;
 }
+// Geeft de sleutel terug als zijn lampje hiermee aangaat (zie HET LAMPJE), anders null.
 function onthoudFeit(p, q, goed, vlug) {
   const sleutel = feitVan(q);
-  if (!sleutel) return;
+  if (!sleutel) return null;
   const e = feitLees(p.feiten[sleutel] || 0), dag = dagNu();
   if (!goed) e.k = Math.max(0, e.k - 2);
   else if (e.d !== dag || !e.k) e.k = Math.min(FEIT_TOP, e.k + 1);
   e.d = dag; e.v = goed && vlug ? 1 : 0;
+  if (goed) e.ooit = 1;
+  const nieuw = !e.aan && e.v && e.k >= LICHT_K;
+  if (nieuw) e.aan = 1;
   p.feiten[sleutel] = feitSchrijf(e);
+  return nieuw ? sleutel : null;
+}
+// Van sleutel naar som: '5-8' is 13 − 5 = 8. { op, som: '13 − 5', ans }, of null als het geen som is.
+const FEIT_TEKEN = { '+': '+', '-': '−', x: '×', ':': ':' };
+function feitSom(sleutel) {
+  const m = sleutel.match(/^(\d+)([+\-x:])(\d+)$/);
+  if (!m) return null;
+  const a = +m[1], op = m[2], b = +m[3];
+  const [eerst, ans] = op === '+' ? [a, a + b] : op === 'x' ? [a, a * b] : op === '-' ? [a + b, a] : [a * b, a];
+  return { op, som: `${eerst} ${FEIT_TEKEN[op]} ${b}`, ans };
+}
+// 0 uit, 1 zacht, 2 vol
+function lampStand(p, sleutel) {
+  const e = feitLees(p.feiten[sleutel] || 0);
+  return e.aan ? 2 : e.ooit ? 1 : 0;
+}
+const lampenVan = (p, op) => Object.keys(p.feiten).filter(k => (feitSom(k) || {}).op === op);
+/* Wat een ouder thuis kan vragen: twee sommen die bijna een vol lampje hebben.
+   De verste eerst, en dan de grootste, want 2 + 1 vraagt niemand. Niet wat ze
+   lastig vindt: dat staat er al boven, en dit moet lukken. */
+function vraagThuis(p, ops) {
+  const lastig = new Set(Object.entries(p.weak || {}).map(([tmpl, e]) => feitVan({ kind: 'classic', tmpl, op: e.op, ans: e.ans })));
+  return ops.flatMap(op => lampenVan(p, op)).filter(k => lampStand(p, k) === 1 && !lastig.has(k) && feitLees(p.feiten[k]).k > 0)
+    .map(k => ({ k: feitLees(p.feiten[k]).k, groot: Math.max(...(feitSom(k).som.match(/\d+/g)).map(Number), feitSom(k).ans), som: feitSom(k).som }))
+    .filter(x => x.groot > 5).sort((a, b) => b.k - a.k || b.groot - a.groot).slice(0, 2).map(x => x.som);
 }
 /* EEN ZACHTE EERSTE SHOW NA EEN PAUZE. Na PAUZE_DAGEN zonder show is wat ze het
    laatst leerde het eerst weg, en daar begon de show dan juist mee. Nu zijn de
@@ -2995,14 +3032,13 @@ const PAUZE_DAGEN = 10, ZACHT_BEGIN = 3, ZACHT_MAKKELIJK = 0.6;
 const naPauze = p => p.laatst != null && dagNu() - p.laatst >= PAUZE_DAGEN;
 // Een som die ze kende, de langst geledene eerst; alleen wat nu nog mag (pastNog).
 function pickBekend(p, s, mag) {
-  const tekens = { '+': '+', '-': '−', x: '×', ':': ':' };
   for (const [sleutel, e] of Object.entries(p.feiten).map(([sleutel, n]) => [sleutel, feitLees(n)]).filter(f => f[1].k > 0).sort((a, b) => a[1].d - b[1].d || b[1].k - a[1].k)) {
     const m = sleutel.match(/^(\d+)([+\-x:])(\d+)$/);
     if (!m) continue;
     const op = m[2], paar = [+m[1], +m[3]];
     for (const [a, b] of Math.random() < 0.5 ? [paar, paar.slice().reverse()] : [paar.slice().reverse(), paar]) {
       const som = op === '+' ? [a, b, a + b] : op === '-' ? [a + b, b, a] : op === 'x' ? [a, b, a * b] : [a * b, b, a];
-      const tmpl = `${som[0]} ${tekens[op]} ${b} = @`;
+      const tmpl = `${som[0]} ${FEIT_TEKEN[op]} ${b} = @`;
       if (pastNog(tmpl, { ans: som[2], op }, s) && (!mag || mag(tmpl, sleutel))) return { tmpl, ans: som[2], op, kind: 'classic', brug: (op === '+' || op === '-') && overTiental(...som, op) };
     }
   }
