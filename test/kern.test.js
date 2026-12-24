@@ -1787,6 +1787,15 @@ zaak('ZB', () => {
   const lang = app.run("foutBriefje('x'.repeat(500), '', 0, 0)");
   check(lang.wat.length === 120 && lang.waar === '', 'ZB · lange melding ingekort, geen plek zonder regel', lang.wat.length + ' ' + lang.waar);
   check(app.run('foutMeldenMag()') === false, 'ZB · vanaf file:// meldt hij niets', '');
+  // Wat een extensie in de pagina plakt staat op regel 1 en telt niet mee; een fout
+  // van onszelf wel, ook als die op regel 1 valt.
+  const P = 'https://www.rekensterren.be/', in1 = (...a) => app.run('foutIngeplakt(' + a.map(x => JSON.stringify(x)).join(',') + ')');
+  check(in1(P, 1, 'global code@' + P + ':1:11') === true && in1('index.html', '1', 'ReferenceError: DarkReader is not defined\n    at ' + P + ':1:1') === true,
+    'ZB · een ingeplakt script op regel 1 telt niet mee', '');
+  check(in1(P, 1, 'onclick@' + P + ':1:1') === false && in1(P, 1, 'ReferenceError: x is not defined\n    at HTMLButtonElement.onclick (' + P + ':1:1)') === false,
+    'ZB · een knop die tijdens het spelen gemaakt is telt wel mee', '');
+  check(in1(P, 812, 'goMap@' + P + ':812:9') === false && in1(P + 'studio.js', 1, 'x@' + P + 'studio.js:1:2') === false && in1(P, 1, '') === false,
+    'ZB · een andere regel, een eigen bestand of geen stack telt wel mee', '');
 });
 
 zaak('ZC', () => {

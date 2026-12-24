@@ -12395,6 +12395,7 @@ addEventListener('resize', () => {
 
 
 
+
 const FOUT_ADRES = 'https://rekensterren-fouten.maxheyrman.workers.dev/';
 const FOUT_MAX = 3;
 const foutGezien = [];
@@ -12414,6 +12415,17 @@ function foutPlekUitStack(stack) {
     if (m && r.indexOf(location.host || '\u0000') !== -1) return (m[1] || 'index.html').replace(/\?.*$/, '') + ':' + m[2] + ':' + m[3];
   }
   return '';
+}
+
+
+
+
+
+
+
+function foutIngeplakt(bestand, regel, stack) {
+  if (+regel !== 1 || /\.js([?#]|$)/.test(String(bestand || ''))) return false;
+  return !!stack && !/\bon[a-z]+ ?[@(]/.test(String(stack));
 }
 
 
@@ -12467,6 +12479,7 @@ addEventListener('error', e => {
 
 
   if (!e || !e.filename || e.filename.indexOf(location.origin) !== 0) return;
+  if (foutIngeplakt(e.filename, e.lineno, e.error && e.error.stack)) return;
   meldFout(e.message || (e.error && e.error.message), e.filename, e.lineno, e.colno);
 });
 addEventListener('unhandledrejection', e => {
@@ -12474,6 +12487,7 @@ addEventListener('unhandledrejection', e => {
   const bericht = r && r.message ? (r.name && r.message.indexOf(r.name) !== 0 ? r.name + ': ' : '') + r.message : r;
   const plek = r && r.stack ? foutPlekUitStack(r.stack) : '';
   const m = plek.match(/^(.*):(\d+):(\d+)$/);
+  if (m && foutIngeplakt(m[1], m[2], r.stack)) return;
   meldFout('belofte: ' + bericht, m ? m[1] : '', m ? m[2] : 0, m ? m[3] : 0);
 });
 
