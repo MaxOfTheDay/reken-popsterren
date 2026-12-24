@@ -29859,7 +29859,8 @@ function spotLoopt(vullen) {
   const al = (1 - G.spot / 100) * SPOT_DUUR;
   G.spotStart = performance.now() - al;
   const balk = $('spotlight-bar');
-  if (balk && balk.animate) {
+
+  if (balk && balk.animate && !G.spotStil) {
     const kf = [];
     if (vullen) {
 
