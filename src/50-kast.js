@@ -11,6 +11,7 @@ function openTrophies() {
      scherm diep (Verzamelaar staat onderaan), en de kast ging altijd bovenaan
      open, zonder hint. Nu opent hij bij het eerste cadeautje. */
   naarCadeau(false);
+  naarLichtjes();
   kastScroll();
 }
 /* Naar het volgende cadeautje in de kast: het eerste onder het midden van het
@@ -101,6 +102,7 @@ function resumeTrophies() {
   renderShelves();
   toonHub('screen-trophies');
   kopKrimpMeten($('screen-trophies'), 'kast');
+  naarLichtjes();
   kastScroll();   // de scrollpositie bleef staan, dus de kopstand ook
 }
 /* De status van een trofee, in prioriteitsvolgorde:
@@ -238,7 +240,9 @@ function renderShelves() {
    Voor elke som die ze uit het hoofd hoort te kennen één lampje (zie HET LAMPJE bij
    het geheugen per som). Vijfenvijftig per teken, in een piramide: bovenaan 1 + 1,
    elke rij heeft er een bij, onderaan alles met tien. Zo staan de makkelijke
-   boven en groeit het licht naar beneden.
+   boven en groeit het licht naar beneden. Elke rij hangt aan een draad, die goud
+   wordt als de hele rij brandt, en bovenop staat een ster die aangaat als ze
+   allemaal branden: dichtbij iets te halen en ver weg ook, zonder teller.
 
    ÉÉN KNOP EN GEEN VIJFENVIJFTIG. Een lampje is op een telefoon dertig pixels, te
    klein om los aan te tikken (--tik-kind). Dus is de hele piramide de knop, en
@@ -246,60 +250,116 @@ function renderShelves() {
    raak, op het dichtstbijzijnde. Met het toetsenbord gaat Enter naar het volgende
    lampje dat brandt.
 
+   De som staat in een wolkje bíj het lampje en niet onder de piramide: daar viel
+   hij op een liggende telefoon buiten beeld. Van een donker lampje staat er een
+   vraagteken, en een tweede tik geeft het antwoord: eerst zelf even denken.
+
+   EEN TIK TEKENT DE PIRAMIDE NIET OPNIEUW. Een vervangen knop is zijn focus kwijt,
+   en hem die teruggeven telt voor de browser als toetsenbord: dan stond er na elke
+   tik met een vinger een gouden focusrand om de hele piramide.
+
    Geen teller en geen prijs: het lampje is de beloning, en hoeveel er branden zie
    je. Wie wordt voorgelezen krijgt het aantal wel (aria-label). */
-let lichtTeken = null, lichtKies = null;   // het teken dat openstaat en het getikte lampje
-const LICHT_RIJEN = 10;
+let lichtTeken = null;    // het teken dat openstaat
+let lichtVers = [];       // { ster, sleutel }: aangegaan in een show, en in de kast nog niet gezien
+let lichtDicht = () => {};   // doet het wolkje weg (zie kastErnaast)
+const LICHT_RIJEN = 10, LICHT_B = 330, LICHT_H = 356;
+const LICHT_NAAM = { '+': 'Plus', '-': 'Min', x: 'Keer', ':': 'Delen' };
 const lampSvg = stand => `<svg class="lamp-los" viewBox="0 0 32 32" aria-hidden="true">${lampVorm(16, 16, stand)}</svg>`;
 function lampVorm(x, y, stand) {
-  const bol = `<circle class="lamp s${stand}" cx="${x}" cy="${y}" r="${stand === 2 ? 11 : 10}"/>`;
-  return stand === 2 ? `<circle class="lamp-gloed" cx="${x}" cy="${y}" r="15.5"/>${bol}<circle class="lamp-glim" cx="${x - 3.5}" cy="${y - 4}" r="2.6"/>` : bol;
+  const bol = `<circle class="lamp s${stand}" cx="${x}" cy="${y}" r="12"/>`;
+  if (stand === 1) return bol + `<circle class="lamp-gloed" cx="${x}" cy="${y}" r="8.5"/><circle class="lamp-kooltje" cx="${x}" cy="${y}" r="4.5"/>`;
+  return stand === 2 ? `<circle class="lamp-gloed" cx="${x}" cy="${y}" r="16"/>${bol}<circle class="lamp-glim" cx="${x - 4}" cy="${y - 4.5}" r="2.8"/>` : bol;
 }
 // Welke piramides er staan: wat ze nu oefent, en wat ze al eens kon.
 function lichtTekens(p) {
   const nu = p.settings.track === 'count' ? [] : p.settings.ops;
   return Object.keys(FEIT_TEKEN).filter(op => nu.includes(op) || lampenVan(p, op).some(k => lampStand(p, k)));
 }
+const lichtPlek = (a, b) => [LICHT_B / 2 + (a - (b + 1) / 2) * 33, b * 32 + 18];
 function lichtMuur(p, op) {
-  let s = '', kring = '';
-  for (let b = 1; b <= LICHT_RIJEN; b++) for (let a = 1; a <= b; a++) {
-    const sleutel = a + op + b, x = 165 + (a - (b + 1) / 2) * 33, y = b * 32 - 15;
-    s += lampVorm(x, y, lampStand(p, sleutel)) + `<rect class="licht-vak" data-som="${sleutel}" x="${x - 16.5}" y="${y - 16}" width="33" height="32"/>`;
-    if (sleutel === lichtKies) kring = `<circle class="licht-kring" cx="${x}" cy="${y}" r="14.5"/>`;
+  const vers = lichtVers.filter(v => v.ster === p.id).map(v => v.sleutel);
+  let draden = '', lampen = '', alles = true, n = 0;
+  for (let b = 1; b <= LICHT_RIJEN; b++) {
+    let rij = true;
+    for (let a = 1; a <= b; a++) {
+      const sleutel = a + op + b, [x, y] = lichtPlek(a, b), stand = lampStand(p, sleutel), nieuw = vers.includes(sleutel);
+      if (stand !== 2) rij = false;
+      lampen += (nieuw ? `<g class="lamp-nieuw" style="--n:${n++}">` : '<g>') + lampVorm(x, y, stand) + '</g>'
+        + `<rect class="licht-vak" data-som="${sleutel}" x="${x - 16.5}" y="${y - 16}" width="33" height="32"/>`;
+    }
+    const [x1, y] = lichtPlek(1, b), [x2] = lichtPlek(b, b);
+    draden += `<path class="licht-draad${rij ? ' vol' : ''}" d="M${x1 - 16} ${y}H${x2 + 16}"/>`;
+    alles = alles && rij;
   }
-  return `<svg viewBox="0 0 330 322" aria-hidden="true">${s}${kring}</svg>`;
+  const punt = [...Array(10)].map((_, i) => { const r = i % 2 ? 6.4 : 14, h = i * Math.PI / 5; return `${(LICHT_B / 2 + r * Math.sin(h)).toFixed(1)} ${(16 - r * Math.cos(h)).toFixed(1)}`; }).join('L');
+  return `<svg viewBox="0 0 ${LICHT_B} ${LICHT_H}" aria-hidden="true"><path class="licht-ster${alles ? ' vol' : ''}" d="M${punt}Z"/>${draden}${lampen}<circle class="licht-kring" r="15.5"/></svg>`;
 }
 function lichtPlank(p) {
   const tekens = lichtTekens(p);
   if (!tekens.length) return null;
+  const vers = lichtVers.filter(v => v.ster === p.id).pop();
+  if (vers) lichtTeken = feitSom(vers.sleutel).op;   // open bij wat er net aanging
   if (!tekens.includes(lichtTeken)) lichtTeken = tekens[0];
-  lichtKies = null;
+  let kies = null, antwoord = false;
   const groep = document.createElement('section');
   groep.className = 'kast-groep licht-groep';
+  groep.innerHTML = `<div class="groep-kop"><span class="groep-ico" aria-hidden="true">✨</span><div class="groep-tekst"><div class="groep-naam">Lichtjes</div></div></div>`
+    + (tekens.length > 1 ? `<div class="licht-tekens">${tekens.map(op => `<button type="button" data-op="${op}" aria-label="${LICHT_NAAM[op]}">${FEIT_TEKEN[op]}</button>`).join('')}</div>` : '')
+    + '<div class="licht-wand"><button type="button" class="licht-muur"></button><div class="licht-som" role="status"></div></div>';
+  const muur = groep.querySelector('.licht-muur'), wolk = groep.querySelector('.licht-som');
+  const toon = sleutel => {
+    const [, a, b] = sleutel ? sleutel.match(/^(\d+)\D(\d+)$/).map(Number) : [], kring = muur.querySelector('.licht-kring');
+    antwoord = !!sleutel && (lampStand(p, sleutel) > 0 || kies === sleutel);
+    kies = sleutel;
+    kring.classList.toggle('aan', !!kies);
+    if (!kies) { wolk.textContent = ''; return; }
+    const [x, y] = lichtPlek(a, b), som = feitSom(kies);
+    kring.setAttribute('cx', x); kring.setAttribute('cy', y);
+    // het wolkje schuift evenver naar binnen als het lampje naar de rand staat, dus het valt er nooit af
+    wolk.style.cssText = `--x:${(100 * x / LICHT_B).toFixed(1)}%;--y:${(100 * y / LICHT_H).toFixed(1)}%`;
+    wolk.classList.toggle('onder', b < 3);
+    wolk.textContent = `${som.som} = ${antwoord ? som.ans : '?'}`;
+    speak(antwoord ? wolk.textContent : som.som);
+  };
   const teken = () => {
-    const vol = lampenVan(p, lichtTeken).filter(k => lampStand(p, k) === 2).length, som = lichtKies && feitSom(lichtKies);
-    groep.innerHTML = `<div class="groep-kop"><span class="groep-ico" aria-hidden="true">✨</span><div class="groep-tekst"><div class="groep-naam">Lichtjes</div></div></div>`
-      + (tekens.length > 1 ? `<div class="licht-tekens">${tekens.map(op => `<button type="button" data-op="${op}" aria-pressed="${op === lichtTeken}" aria-label="${{ '+': 'Plus', '-': 'Min', x: 'Keer', ':': 'Delen' }[op]}">${FEIT_TEKEN[op]}</button>`).join('')}</div>` : '')
-      + `<button type="button" class="licht-muur" aria-label="${vol} lampjes aan">${lichtMuur(p, lichtTeken)}</button>`
-      + `<div class="licht-som" role="status">${som ? `${som.som} = ${som.ans}` : ''}</div>`;
-    groep.querySelectorAll('button').forEach(b => b.onclick = tik);
+    groep.querySelectorAll('[data-op]').forEach(k => k.setAttribute('aria-pressed', k.dataset.op === lichtTeken));
+    muur.innerHTML = lichtMuur(p, lichtTeken);
+    muur.setAttribute('aria-label', `${LICHT_NAAM[lichtTeken]}: ${lampenVan(p, lichtTeken).filter(k => lampStand(p, k) === 2).length} lampjes aan`);
+    toon(null);
   };
-  const tik = e => {
-    const op = e.target.closest('[data-op]'), muur = e.target.closest('.licht-muur'), vak = e.target.closest('[data-som]');
-    let focus = null;
-    if (op) { lichtTeken = op.dataset.op; lichtKies = null; focus = `[data-op="${lichtTeken}"]`; }
-    else if (vak) { lichtKies = vak.dataset.som; focus = '.licht-muur'; }
-    else if (muur && !e.detail) {   // toetsenbord: geen plek, dus het volgende lampje dat brandt
-      const aan = [...groep.querySelectorAll('[data-som]')].map(v => v.dataset.som).filter(k => lampStand(p, k));
-      if (!aan.length) return;
-      lichtKies = aan[(aan.indexOf(lichtKies) + 1) % aan.length]; focus = '.licht-muur';
-    } else return;
-    sndClick();
-    teken();
-    groep.querySelector(focus).focus({ preventScroll: true });
+  groep.querySelectorAll('[data-op]').forEach(k => k.onclick = () => { sndClick(); lichtTeken = k.dataset.op; teken(); });
+  muur.onclick = e => {
+    const vak = e.target.closest('[data-som]');
+    let sleutel = vak && vak.dataset.som;
+    if (!vak && !e.detail) {   // toetsenbord: geen plek, dus het volgende lampje dat brandt
+      const aan = [...muur.querySelectorAll('[data-som]')].map(v => v.dataset.som).filter(k => lampStand(p, k));
+      sleutel = aan[(aan.indexOf(kies) + 1) % aan.length];
+    }
+    if (sleutel) sndClick();
+    toon(sleutel || null);
   };
+  lichtDicht = () => { if (kies) toon(null); };
   teken();
   return groep;
+}
+/* Ging er sinds de vorige keer een lampje aan, dan gaat de kast daar open en ziet
+   ze het aangaan. Een cadeautje gaat voor (naarCadeau); dan gaat het lampje aan
+   als ze er zelf heen schuift. Pas als het in beeld is telt het als gezien. */
+let lichtZicht = null;
+function naarLichtjes() {
+  const p = P(), groep = document.querySelector('.licht-groep'), kast = $('screen-trophies');
+  if (lichtZicht) { lichtZicht.disconnect(); lichtZicht = null; }
+  if (!groep || !lichtVers.some(v => v.ster === p.id)) return;
+  if (!kast.querySelector('.trophy-card.ready'))
+    kast.scrollTop += groep.getBoundingClientRect().top - kast.querySelector('.hub-sticky').getBoundingClientRect().bottom - 8;
+  const aan = () => { groep.classList.add('gezien'); lichtVers = lichtVers.filter(v => v.ster !== p.id); };
+  if (typeof IntersectionObserver !== 'function') return aan();
+  lichtZicht = new IntersectionObserver(rij => {
+    if (!rij.some(e => e.isIntersecting)) return;
+    lichtZicht.disconnect(); lichtZicht = null; aan();
+  }, { threshold: .4 });
+  lichtZicht.observe(groep.querySelector('.licht-muur'));
 }
 /* Enkelvoud voor "Nog 1 ..."; alleen waar het meervoud lelijk zou staan.
 
@@ -930,7 +990,10 @@ function kastDof(card) {
   requestAnimationFrame(stap);
 }
 // Naast de trofeeën tikken zet de balk uit (zie tapTrophy).
-function kastErnaast(e) { if (!e.target.closest('.trophy-card')) kastBalk(null); }
+function kastErnaast(e) {
+  if (!e.target.closest('.trophy-card')) kastBalk(null);
+  if (!e.target.closest('.licht-muur')) lichtDicht();
+}
 // Een klasse opnieuw laten afspelen, ook als hij er nog op stond (tweede tik).
 function opnieuw(el, klasse) {
   el.classList.remove(klasse); void el.offsetWidth; el.classList.add(klasse);

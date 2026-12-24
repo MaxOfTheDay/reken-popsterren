@@ -1195,12 +1195,30 @@ function check(ok, label, detail) {
     check(muur.lampen === 55 && muur.vol === 1 && muur.laatste, 'R · in de kast onderaan: vijfenvijftig lampjes, en dat ene brandt vol', JSON.stringify(muur));
     const plek = await page.evaluate(() => { const r = document.querySelector('[data-som="5+8"]').getBoundingClientRect(); return [r.x + 3, r.y + 3]; });
     await page.touchscreen.tap(...plek);
+    const rand = await page.evaluate(() => document.querySelector('.licht-muur').matches(':focus-visible'));
+    check(!rand, 'R · een tik met een vinger laat geen focusrand om de piramide achter', String(rand));
     const getikt = await page.evaluate(() => document.querySelector('.licht-som').textContent + document.querySelectorAll('.licht-kring').length);
     await page.evaluate(() => { document.querySelector('.licht-tekens [data-op="-"]').click(); document.querySelector('.licht-tekens [data-op="+"]').click(); });
     const leeg = await page.evaluate(() => document.querySelector('.licht-som').textContent);
     await page.focus('.licht-muur'); await page.keyboard.press('Enter');
     const toets = await page.evaluate(() => document.querySelector('.licht-som').textContent);
     check(getikt === '5 + 8 = 131' && leeg === '' && toets === '5 + 8 = 13', 'R · een tik, ook aan de rand van een lampje, zegt de som, en Enter ook', [getikt, leeg, toets].join(' | '));
+    // een donker lampje vraagt eerst, en de tweede tik geeft het antwoord
+    const donker = await page.evaluate(() => [0, 1].map(() => { document.querySelector('[data-som="7+8"]').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return document.querySelector('.licht-som').textContent; }));
+    check(donker.join() === '7 + 8 = ?,7 + 8 = 15', 'R · van een donker lampje staat er eerst een vraagteken, dan het antwoord', donker.join(' | '));
+    // het wolkje blijft binnen de plank, ook bij de lampjes op de rand
+    const buiten = await page.evaluate(() => { const g = document.querySelector('.licht-groep').getBoundingClientRect(); return ['1+1', '1+10', '10+10'].filter(k => {
+      document.querySelector(`[data-som="${k}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      const r = document.querySelector('.licht-som').getBoundingClientRect(); return r.left < g.left || r.right > g.right || r.top < g.top || r.bottom > g.bottom; }); });
+    check(!buiten.length, 'R · het wolkje met de som valt nergens van de plank', buiten.join());
+    // een lampje dat ze nog niet zag: de kast gaat daar open, het gaat aan, en de keer erna niet meer
+    const nieuw = () => page.evaluate(() => { P().readyTrophies = []; P().trophies = TROPHIES.map(t => t.id); goMap(); openTrophies(); });
+    await show(true); await nieuw();
+    await page.waitForFunction(() => document.querySelector('.licht-groep.gezien .lamp-nieuw'));
+    const eerst = await page.evaluate(() => document.getElementById('screen-trophies').scrollTop);
+    await nieuw();
+    const daarna = await page.evaluate(() => [document.getElementById('screen-trophies').scrollTop, document.querySelectorAll('.lamp-nieuw').length]);
+    check(eerst > 0 && daarna.join() === '0,0', 'R · een nieuw lampje: de kast opent erbij en het gaat één keer aan', eerst + ' | ' + daarna);
     await ctx.close();
   }
 

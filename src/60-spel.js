@@ -1145,7 +1145,7 @@ function antwoordGoed(q, p, btnEl) {
   if (firstTry && !q.terug) {
     decWeak(p, q); bumpLearned(p, q);
     const lampje = onthoudFeit(p, q, true, fastEnough(G.mode, G.spot));
-    if (lampje) G.lampjes.push(lampje);
+    if (lampje) { G.lampjes.push(lampje); lichtVers.push({ ster: p.id, sleutel: lampje }); }
   }
   let gain = 2;
   const spot = G.spot > 0 || G.spotStil;

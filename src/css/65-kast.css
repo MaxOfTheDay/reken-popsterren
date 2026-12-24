@@ -802,23 +802,49 @@
   .dip-ster { width: 56%; height: 56%; fill: var(--c-white); filter: drop-shadow(0 1px 0 rgba(150,90,0,.6)); }
   .dip-stempel.mist .dip-ster { filter: none; }
   /* ===== Lichtjes ===== (zie lichtPlank in 50-kast)
-     Drie standen, en die verschillen in licht en niet alleen in kleur: uit is een
-     donker gat, zacht een gouden rand, vol een gouden bol met gloed en glans. Alles
-     staat stil: vijfenvijftig dingen die twinkelen is geen kast in rust. */
-  .licht-tekens { display: flex; gap: 8px; max-width: 340px; margin: 2px auto 12px; padding: 0 4px; }
+     Drie standen, en die verschillen in hoevéél licht en niet alleen in kleur: uit
+     is een donker bolletje, zacht heeft een gouden kooltje in het midden, vol is een
+     gouden bol met gloed en glans. In rust staat alles stil: vijfenvijftig dingen die
+     twinkelen is geen kast in rust. Alleen een lampje dat ze nog niet zag gaat één
+     keer aan (.lamp-nieuw). Gekozen is cyaan, want goud is hier verdiend. */
+  .licht-tekens { display: flex; gap: 8px; max-width: 340px; margin: 2px auto 10px; padding: 0 4px; }
   .licht-tekens button {
     flex: 1; min-height: var(--tik-kind); border: 0; border-radius: var(--r-md); cursor: pointer;
     background: rgba(255,255,255,.08); color: var(--c-white); font-family: inherit; font-size: var(--tx-groot); font-weight: 700; line-height: 1;
   }
-  .licht-tekens button[aria-pressed="true"] { background: var(--c-white); color: var(--purple-shadow); }
-  .licht-muur { display: block; width: 100%; max-width: 340px; margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-md); }
-  .licht-muur svg { display: block; width: 100%; height: auto; }
+  .licht-tekens button[aria-pressed="true"] { background: var(--nav-sel); box-shadow: inset 0 0 0 2px var(--nav-sel-ring); }
+  .licht-wand { position: relative; width: 100%; max-width: 340px; margin: 0 auto; }
+  .licht-muur { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-md); }
+  .licht-muur svg { display: block; width: 100%; height: auto; overflow: visible; }
   .licht-vak { fill: transparent; }
-  .lamp.s0 { fill: rgba(0,0,0,.3); stroke: rgba(255,255,255,.13); stroke-width: 1.5; }
-  .lamp.s1 { fill: rgba(255,215,64,.2); stroke: var(--gold-accent); stroke-opacity: .65; stroke-width: 2; }
+  .licht-draad { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 2; stroke-linecap: round; }
+  .licht-draad.vol { stroke: var(--gold-accent); }
+  .licht-ster { fill: rgb(var(--nacht-1-rgb)); stroke: rgba(255,255,255,.22); stroke-width: 1.5; stroke-linejoin: round; }
+  .licht-ster.vol { fill: var(--gold-accent); stroke: rgb(var(--goud-glans-rgb)); filter: drop-shadow(0 0 7px rgba(var(--goud-gloed-rgb),.8)); }
+  .lamp { stroke-width: 1.5; }
+  .lamp.s0, .lamp.s1 { fill: rgb(var(--nacht-1-rgb)); stroke: rgba(255,255,255,.16); }
+  .lamp.s1 { stroke: rgba(var(--goud-gloed-rgb),.5); }
   .lamp.s2 { fill: var(--gold-accent); }
-  .lamp-gloed { fill: var(--gold-accent); opacity: .24; }
-  .lamp-glim { fill: var(--c-white); opacity: .85; }
-  .licht-kring { fill: none; stroke: var(--c-white); stroke-width: 2.5; }
-  .licht-som { min-height: 34px; margin-top: 6px; text-align: center; font-size: var(--tx-kop); font-weight: 700; line-height: 34px; }
+  .lamp-kooltje { fill: var(--gold-accent); }
+  .lamp-gloed { fill: rgb(var(--goud-gloed-rgb)); opacity: .3; }
+  .lamp-glim { fill: var(--c-white); opacity: .9; }
+  .licht-kring { display: none; fill: none; stroke: rgb(143,214,255); stroke-width: 3; }
+  .licht-kring.aan { display: block; }
+  .licht-som {
+    position: absolute; left: var(--x); top: var(--y); z-index: 1; pointer-events: none;
+    transform: translate(calc(var(--x) * -1), calc(-100% - 25px));
+    padding: 7px 14px; border-radius: var(--r-md); background: var(--c-white); color: var(--purple-shadow);
+    box-shadow: 0 4px 14px rgba(var(--nacht-0-rgb),.5); font-size: var(--tx-kop); font-weight: 700; line-height: 1.1; white-space: nowrap;
+  }
+  .licht-som:empty { display: none; }
+  .licht-som.onder { transform: translate(calc(var(--x) * -1), 25px); }
+  .licht-som::after {
+    content: ''; position: absolute; left: clamp(14px, var(--x), calc(100% - 14px)); top: 100%; margin: -1px 0 0 -8px;
+    border: 8px solid transparent; border-bottom-width: 0; border-top-color: var(--c-white);
+  }
+  .licht-som.onder::after { top: auto; bottom: 100%; margin: 0 0 -1px -8px; border-width: 0 8px 8px; border-color: transparent transparent var(--c-white); }
+  .lamp-nieuw { transform-box: fill-box; transform-origin: center; opacity: .25; }
+  .gezien .lamp-nieuw { opacity: 1; animation: lampAan .7s calc(.45s + var(--n) * .25s) var(--ease-uit) backwards; }
+  @keyframes lampAan { 0% { opacity: .25; transform: none; } 45% { opacity: 1; transform: scale(1.7); } 100% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .gezien .lamp-nieuw { animation: none; } }
   .lamp-los { width: 32px; height: 32px; flex: none; }
