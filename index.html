@@ -8861,22 +8861,48 @@
 
 
 
-  .licht-tekens { display: flex; gap: 8px; max-width: 340px; margin: 2px auto 12px; padding: 0 4px; }
+
+
+  .licht-tekens { display: flex; gap: 8px; max-width: 340px; margin: 2px auto 10px; padding: 0 4px; }
   .licht-tekens button {
     flex: 1; min-height: var(--tik-kind); border: 0; border-radius: var(--r-md); cursor: pointer;
     background: rgba(255,255,255,.08); color: var(--c-white); font-family: inherit; font-size: var(--tx-groot); font-weight: 700; line-height: 1;
   }
-  .licht-tekens button[aria-pressed="true"] { background: var(--c-white); color: var(--purple-shadow); }
-  .licht-muur { display: block; width: 100%; max-width: 340px; margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-md); }
-  .licht-muur svg { display: block; width: 100%; height: auto; }
+  .licht-tekens button[aria-pressed="true"] { background: var(--nav-sel); box-shadow: inset 0 0 0 2px var(--nav-sel-ring); }
+  .licht-wand { position: relative; width: 100%; max-width: 340px; margin: 0 auto; }
+  .licht-muur { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-md); }
+  .licht-muur svg { display: block; width: 100%; height: auto; overflow: visible; }
   .licht-vak { fill: transparent; }
-  .lamp.s0 { fill: rgba(0,0,0,.3); stroke: rgba(255,255,255,.13); stroke-width: 1.5; }
-  .lamp.s1 { fill: rgba(255,215,64,.2); stroke: var(--gold-accent); stroke-opacity: .65; stroke-width: 2; }
+  .licht-draad { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 2; stroke-linecap: round; }
+  .licht-draad.vol { stroke: var(--gold-accent); }
+  .licht-ster { fill: rgb(var(--nacht-1-rgb)); stroke: rgba(255,255,255,.22); stroke-width: 1.5; stroke-linejoin: round; }
+  .licht-ster.vol { fill: var(--gold-accent); stroke: rgb(var(--goud-glans-rgb)); filter: drop-shadow(0 0 7px rgba(var(--goud-gloed-rgb),.8)); }
+  .lamp { stroke-width: 1.5; }
+  .lamp.s0, .lamp.s1 { fill: rgb(var(--nacht-1-rgb)); stroke: rgba(255,255,255,.16); }
+  .lamp.s1 { stroke: rgba(var(--goud-gloed-rgb),.5); }
   .lamp.s2 { fill: var(--gold-accent); }
-  .lamp-gloed { fill: var(--gold-accent); opacity: .24; }
-  .lamp-glim { fill: var(--c-white); opacity: .85; }
-  .licht-kring { fill: none; stroke: var(--c-white); stroke-width: 2.5; }
-  .licht-som { min-height: 34px; margin-top: 6px; text-align: center; font-size: var(--tx-kop); font-weight: 700; line-height: 34px; }
+  .lamp-kooltje { fill: var(--gold-accent); }
+  .lamp-gloed { fill: rgb(var(--goud-gloed-rgb)); opacity: .3; }
+  .lamp-glim { fill: var(--c-white); opacity: .9; }
+  .licht-kring { display: none; fill: none; stroke: rgb(143,214,255); stroke-width: 3; }
+  .licht-kring.aan { display: block; }
+  .licht-som {
+    position: absolute; left: var(--x); top: var(--y); z-index: 1; pointer-events: none;
+    transform: translate(calc(var(--x) * -1), calc(-100% - 25px));
+    padding: 7px 14px; border-radius: var(--r-md); background: var(--c-white); color: var(--purple-shadow);
+    box-shadow: 0 4px 14px rgba(var(--nacht-0-rgb),.5); font-size: var(--tx-kop); font-weight: 700; line-height: 1.1; white-space: nowrap;
+  }
+  .licht-som:empty { display: none; }
+  .licht-som.onder { transform: translate(calc(var(--x) * -1), 25px); }
+  .licht-som::after {
+    content: ''; position: absolute; left: clamp(14px, var(--x), calc(100% - 14px)); top: 100%; margin: -1px 0 0 -8px;
+    border: 8px solid transparent; border-bottom-width: 0; border-top-color: var(--c-white);
+  }
+  .licht-som.onder::after { top: auto; bottom: 100%; margin: 0 0 -1px -8px; border-width: 0 8px 8px; border-color: transparent transparent var(--c-white); }
+  .lamp-nieuw { transform-box: fill-box; transform-origin: center; opacity: .25; }
+  .gezien .lamp-nieuw { opacity: 1; animation: lampAan .7s calc(.45s + var(--n) * .25s) var(--ease-uit) backwards; }
+  @keyframes lampAan { 0% { opacity: .25; transform: none; } 45% { opacity: 1; transform: scale(1.7); } 100% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .gezien .lamp-nieuw { animation: none; } }
   .lamp-los { width: 32px; height: 32px; flex: none; }
 
 
@@ -24460,6 +24486,7 @@ function openTrophies() {
 
 
   naarCadeau(false);
+  naarLichtjes();
   kastScroll();
 }
 
@@ -24550,6 +24577,7 @@ function resumeTrophies() {
   renderShelves();
   toonHub('screen-trophies');
   kopKrimpMeten($('screen-trophies'), 'kast');
+  naarLichtjes();
   kastScroll();
 }
 
@@ -24697,58 +24725,116 @@ function renderShelves() {
 
 
 
-let lichtTeken = null, lichtKies = null;
-const LICHT_RIJEN = 10;
+
+
+
+
+
+
+
+
+
+
+let lichtTeken = null;
+let lichtVers = [];
+let lichtDicht = () => {};
+const LICHT_RIJEN = 10, LICHT_B = 330, LICHT_H = 356;
+const LICHT_NAAM = { '+': 'Plus', '-': 'Min', x: 'Keer', ':': 'Delen' };
 const lampSvg = stand => `<svg class="lamp-los" viewBox="0 0 32 32" aria-hidden="true">${lampVorm(16, 16, stand)}</svg>`;
 function lampVorm(x, y, stand) {
-  const bol = `<circle class="lamp s${stand}" cx="${x}" cy="${y}" r="${stand === 2 ? 11 : 10}"/>`;
-  return stand === 2 ? `<circle class="lamp-gloed" cx="${x}" cy="${y}" r="15.5"/>${bol}<circle class="lamp-glim" cx="${x - 3.5}" cy="${y - 4}" r="2.6"/>` : bol;
+  const bol = `<circle class="lamp s${stand}" cx="${x}" cy="${y}" r="12"/>`;
+  if (stand === 1) return bol + `<circle class="lamp-gloed" cx="${x}" cy="${y}" r="8.5"/><circle class="lamp-kooltje" cx="${x}" cy="${y}" r="4.5"/>`;
+  return stand === 2 ? `<circle class="lamp-gloed" cx="${x}" cy="${y}" r="16"/>${bol}<circle class="lamp-glim" cx="${x - 4}" cy="${y - 4.5}" r="2.8"/>` : bol;
 }
 
 function lichtTekens(p) {
   const nu = p.settings.track === 'count' ? [] : p.settings.ops;
   return Object.keys(FEIT_TEKEN).filter(op => nu.includes(op) || lampenVan(p, op).some(k => lampStand(p, k)));
 }
+const lichtPlek = (a, b) => [LICHT_B / 2 + (a - (b + 1) / 2) * 33, b * 32 + 18];
 function lichtMuur(p, op) {
-  let s = '', kring = '';
-  for (let b = 1; b <= LICHT_RIJEN; b++) for (let a = 1; a <= b; a++) {
-    const sleutel = a + op + b, x = 165 + (a - (b + 1) / 2) * 33, y = b * 32 - 15;
-    s += lampVorm(x, y, lampStand(p, sleutel)) + `<rect class="licht-vak" data-som="${sleutel}" x="${x - 16.5}" y="${y - 16}" width="33" height="32"/>`;
-    if (sleutel === lichtKies) kring = `<circle class="licht-kring" cx="${x}" cy="${y}" r="14.5"/>`;
+  const vers = lichtVers.filter(v => v.ster === p.id).map(v => v.sleutel);
+  let draden = '', lampen = '', alles = true, n = 0;
+  for (let b = 1; b <= LICHT_RIJEN; b++) {
+    let rij = true;
+    for (let a = 1; a <= b; a++) {
+      const sleutel = a + op + b, [x, y] = lichtPlek(a, b), stand = lampStand(p, sleutel), nieuw = vers.includes(sleutel);
+      if (stand !== 2) rij = false;
+      lampen += (nieuw ? `<g class="lamp-nieuw" style="--n:${n++}">` : '<g>') + lampVorm(x, y, stand) + '</g>'
+        + `<rect class="licht-vak" data-som="${sleutel}" x="${x - 16.5}" y="${y - 16}" width="33" height="32"/>`;
+    }
+    const [x1, y] = lichtPlek(1, b), [x2] = lichtPlek(b, b);
+    draden += `<path class="licht-draad${rij ? ' vol' : ''}" d="M${x1 - 16} ${y}H${x2 + 16}"/>`;
+    alles = alles && rij;
   }
-  return `<svg viewBox="0 0 330 322" aria-hidden="true">${s}${kring}</svg>`;
+  const punt = [...Array(10)].map((_, i) => { const r = i % 2 ? 6.4 : 14, h = i * Math.PI / 5; return `${(LICHT_B / 2 + r * Math.sin(h)).toFixed(1)} ${(16 - r * Math.cos(h)).toFixed(1)}`; }).join('L');
+  return `<svg viewBox="0 0 ${LICHT_B} ${LICHT_H}" aria-hidden="true"><path class="licht-ster${alles ? ' vol' : ''}" d="M${punt}Z"/>${draden}${lampen}<circle class="licht-kring" r="15.5"/></svg>`;
 }
 function lichtPlank(p) {
   const tekens = lichtTekens(p);
   if (!tekens.length) return null;
+  const vers = lichtVers.filter(v => v.ster === p.id).pop();
+  if (vers) lichtTeken = feitSom(vers.sleutel).op;
   if (!tekens.includes(lichtTeken)) lichtTeken = tekens[0];
-  lichtKies = null;
+  let kies = null, antwoord = false;
   const groep = document.createElement('section');
   groep.className = 'kast-groep licht-groep';
+  groep.innerHTML = `<div class="groep-kop"><span class="groep-ico" aria-hidden="true">✨</span><div class="groep-tekst"><div class="groep-naam">Lichtjes</div></div></div>`
+    + (tekens.length > 1 ? `<div class="licht-tekens">${tekens.map(op => `<button type="button" data-op="${op}" aria-label="${LICHT_NAAM[op]}">${FEIT_TEKEN[op]}</button>`).join('')}</div>` : '')
+    + '<div class="licht-wand"><button type="button" class="licht-muur"></button><div class="licht-som" role="status"></div></div>';
+  const muur = groep.querySelector('.licht-muur'), wolk = groep.querySelector('.licht-som');
+  const toon = sleutel => {
+    const [, a, b] = sleutel ? sleutel.match(/^(\d+)\D(\d+)$/).map(Number) : [], kring = muur.querySelector('.licht-kring');
+    antwoord = !!sleutel && (lampStand(p, sleutel) > 0 || kies === sleutel);
+    kies = sleutel;
+    kring.classList.toggle('aan', !!kies);
+    if (!kies) { wolk.textContent = ''; return; }
+    const [x, y] = lichtPlek(a, b), som = feitSom(kies);
+    kring.setAttribute('cx', x); kring.setAttribute('cy', y);
+
+    wolk.style.cssText = `--x:${(100 * x / LICHT_B).toFixed(1)}%;--y:${(100 * y / LICHT_H).toFixed(1)}%`;
+    wolk.classList.toggle('onder', b < 3);
+    wolk.textContent = `${som.som} = ${antwoord ? som.ans : '?'}`;
+    speak(antwoord ? wolk.textContent : som.som);
+  };
   const teken = () => {
-    const vol = lampenVan(p, lichtTeken).filter(k => lampStand(p, k) === 2).length, som = lichtKies && feitSom(lichtKies);
-    groep.innerHTML = `<div class="groep-kop"><span class="groep-ico" aria-hidden="true">✨</span><div class="groep-tekst"><div class="groep-naam">Lichtjes</div></div></div>`
-      + (tekens.length > 1 ? `<div class="licht-tekens">${tekens.map(op => `<button type="button" data-op="${op}" aria-pressed="${op === lichtTeken}" aria-label="${{ '+': 'Plus', '-': 'Min', x: 'Keer', ':': 'Delen' }[op]}">${FEIT_TEKEN[op]}</button>`).join('')}</div>` : '')
-      + `<button type="button" class="licht-muur" aria-label="${vol} lampjes aan">${lichtMuur(p, lichtTeken)}</button>`
-      + `<div class="licht-som" role="status">${som ? `${som.som} = ${som.ans}` : ''}</div>`;
-    groep.querySelectorAll('button').forEach(b => b.onclick = tik);
+    groep.querySelectorAll('[data-op]').forEach(k => k.setAttribute('aria-pressed', k.dataset.op === lichtTeken));
+    muur.innerHTML = lichtMuur(p, lichtTeken);
+    muur.setAttribute('aria-label', `${LICHT_NAAM[lichtTeken]}: ${lampenVan(p, lichtTeken).filter(k => lampStand(p, k) === 2).length} lampjes aan`);
+    toon(null);
   };
-  const tik = e => {
-    const op = e.target.closest('[data-op]'), muur = e.target.closest('.licht-muur'), vak = e.target.closest('[data-som]');
-    let focus = null;
-    if (op) { lichtTeken = op.dataset.op; lichtKies = null; focus = `[data-op="${lichtTeken}"]`; }
-    else if (vak) { lichtKies = vak.dataset.som; focus = '.licht-muur'; }
-    else if (muur && !e.detail) {
-      const aan = [...groep.querySelectorAll('[data-som]')].map(v => v.dataset.som).filter(k => lampStand(p, k));
-      if (!aan.length) return;
-      lichtKies = aan[(aan.indexOf(lichtKies) + 1) % aan.length]; focus = '.licht-muur';
-    } else return;
-    sndClick();
-    teken();
-    groep.querySelector(focus).focus({ preventScroll: true });
+  groep.querySelectorAll('[data-op]').forEach(k => k.onclick = () => { sndClick(); lichtTeken = k.dataset.op; teken(); });
+  muur.onclick = e => {
+    const vak = e.target.closest('[data-som]');
+    let sleutel = vak && vak.dataset.som;
+    if (!vak && !e.detail) {
+      const aan = [...muur.querySelectorAll('[data-som]')].map(v => v.dataset.som).filter(k => lampStand(p, k));
+      sleutel = aan[(aan.indexOf(kies) + 1) % aan.length];
+    }
+    if (sleutel) sndClick();
+    toon(sleutel || null);
   };
+  lichtDicht = () => { if (kies) toon(null); };
   teken();
   return groep;
+}
+
+
+
+let lichtZicht = null;
+function naarLichtjes() {
+  const p = P(), groep = document.querySelector('.licht-groep'), kast = $('screen-trophies');
+  if (lichtZicht) { lichtZicht.disconnect(); lichtZicht = null; }
+  if (!groep || !lichtVers.some(v => v.ster === p.id)) return;
+  if (!kast.querySelector('.trophy-card.ready'))
+    kast.scrollTop += groep.getBoundingClientRect().top - kast.querySelector('.hub-sticky').getBoundingClientRect().bottom - 8;
+  const aan = () => { groep.classList.add('gezien'); lichtVers = lichtVers.filter(v => v.ster !== p.id); };
+  if (typeof IntersectionObserver !== 'function') return aan();
+  lichtZicht = new IntersectionObserver(rij => {
+    if (!rij.some(e => e.isIntersecting)) return;
+    lichtZicht.disconnect(); lichtZicht = null; aan();
+  }, { threshold: .4 });
+  lichtZicht.observe(groep.querySelector('.licht-muur'));
 }
 
 
@@ -25379,7 +25465,10 @@ function kastDof(card) {
   requestAnimationFrame(stap);
 }
 
-function kastErnaast(e) { if (!e.target.closest('.trophy-card')) kastBalk(null); }
+function kastErnaast(e) {
+  if (!e.target.closest('.trophy-card')) kastBalk(null);
+  if (!e.target.closest('.licht-muur')) lichtDicht();
+}
 
 function opnieuw(el, klasse) {
   el.classList.remove(klasse); void el.offsetWidth; el.classList.add(klasse);
@@ -30265,7 +30354,7 @@ function antwoordGoed(q, p, btnEl) {
   if (firstTry && !q.terug) {
     decWeak(p, q); bumpLearned(p, q);
     const lampje = onthoudFeit(p, q, true, fastEnough(G.mode, G.spot));
-    if (lampje) G.lampjes.push(lampje);
+    if (lampje) { G.lampjes.push(lampje); lichtVers.push({ ster: p.id, sleutel: lampje }); }
   }
   let gain = 2;
   const spot = G.spot > 0 || G.spotStil;
