@@ -171,11 +171,11 @@ function busNaar(v, tijd) {
    De staart valt exponentieel naar -60 dB, zodat het einde net zo min klikt als
    het begin. Een hele korte noot krijgt een evenredig kortere aanzet -- anders is
    de tik van 60ms voor een tiende van zijn duur aan het opkomen. */
-function noot(freq, dur, delay, type, vol) {
+function noot(freq, dur, delay, type, vol, uit) {
   const o = actx.createOscillator(), g = actx.createGain();
   o.type = type || 'sine';
   o.frequency.value = freq;
-  o.connect(g); g.connect(bus);
+  o.connect(g); g.connect(uit || bus);
   const t = actx.currentTime + (delay || 0);
   const aan = Math.min(AANZET, dur * 0.25);
   g.gain.setValueAtTime(0.0001, t);
@@ -200,7 +200,9 @@ function noot(freq, dur, delay, type, vol) {
    kleuren van één tik en geen twee dingen. Daarmee is de woordenschat vol.
    (Erbij in oktober 2026: de kast, omdat Max hem speelser wilde -- een behaalde
    trofee hoort anders te klinken dan een knop. Dat is één gebeurtenis in vier
-   metalen, plus het "tok" van een trofee die nog moet komen.) Dit is een spel voor
+   metalen, plus het "tok" van een trofee die nog moet komen. In december kwam haar
+   liedje erbij: geen nieuwe gebeurtenis, maar andere noten bij een goed antwoord,
+   en na de show het geheel.) Dit is een spel voor
    vijfjarigen op één tablet in een woonkamer, geen instrument: wat er nog stil is
    -- een schermwissel, een vraag die verschijnt, elk deeltjesfeestje, de
    zaalgloed bij een goed antwoord -- is stil gehouden en niet vergeten. Zie
@@ -325,6 +327,10 @@ const SFX = {
   'star.land':      { noten: [[0, 0.20, 0, 'triangle', 0.16]], ladder: [660, 830, 1000], tril: 20 },
 
   // ---- de twee grote ----
+  /* Haar hele liedje, na de sterren (zie speelLied): de noten komen van de wereld,
+     deze ene staat er alleen als bodem. Geen tril: 'show.complete' heeft er net
+     een gegeven, en de sterren ook. */
+  'show.song':      { noten: [[523, 0.6, 0, 'sine', 0.18]] },
   /* Einde show, en niets anders meer. Dit waren zes noten tot 880ms, en dat was
      precies het probleem: de eerste ster landt op 420ms (zie STERCEREMONIE), dus
      de mooiste ceremonie van het spel speelde ónder de fanfare, en hoe beter de
@@ -363,7 +369,9 @@ const SFX = {
    aangeroepen midden in submitAnswer en vlak naast save(): een exception hier
    breekt de beurt af en laat het spel vastlopen op de vraag.
 
-   opts.i -- de hoeveelste, voor een klankje met een ladder (star.land). */
+   opts.i -- de hoeveelste, voor een klankje met een ladder (star.land).
+   opts.noten -- andere noten bij dezelfde gebeurtenis: haar liedje (zie LIEDJES).
+   opts.uit -- een eigen kraan voor wat afgebroken moet kunnen worden (speelLied). */
 function playSfx(naam, opts) {
   const def = SFX[naam];
   if (!def) return;
@@ -387,8 +395,103 @@ function playSfx(naam, opts) {
     audioWakker();   // vooraf gemaakt = stilgelegd tot er getikt is (zie hierboven)
     const toon = def.ladder ? def.ladder[Math.min(opts.i | 0, def.ladder.length - 1)]
       : def.keuze ? pick(def.keuze) : 0;
-    def.noten.forEach(n => noot(n[0] || toon, n[1], n[2], n[3], n[4]));
+    const uit = opts.uit && opts.uit();
+    (opts.noten || def.noten).forEach(n => noot(n[0] || toon, n[1], n[2], n[3], n[4], uit));
     if (def.boven) def.boven.forEach(b => noot(toon * b[0], b[1], b[2], b[3], b[4]));
+  } catch (e) { /* geen audio */ }
+}
+
+/* ---- Haar liedje ----
+   Elke wereld heeft een wijsje van acht noten. Elk goed antwoord speelt de
+   volgende noot, met een zacht akkoord eronder dat er als een harpje in rolt:
+   tussen twee noten zit de tijd van een som, en één losse noot klonk daar te
+   kaal voor. Na de sterren klinkt het hele liedje (speelLied).
+
+   Een wijsje is [noten, tellen, akkoorden, klank, duur van een tel]. De noten
+   zijn zelf bedacht: neem hier geen bestaand liedje, daar zit auteursrecht op.
+   Elk eindigt op de grondtoon van zijn laatste akkoord, anders blijft het hangen.
+   klank: 'klok' (helder, blijft hangen) of 'hout' (marimba, kort).
+
+   Ze staan hier en niet in WORLDS, want dat blok schrijft de studio. Een wereld
+   die hier niet staat, leent er een op volgorde (liedVan) en is dus nooit stil. */
+const LIEDJES = {
+  muziek:     ['C5 E5 G5 A5 G5 E5 D5 C5', [1, 0.5, 0.5, 1, 1, 0.5, 0.5, 2], 'C C C F C C G C', 'klok', 0.34],
+  snoep:      ['E5 G5 E5 C6 A5 G5 B5 C6', [0.5, 0.5, 0.5, 1.5, 0.5, 0.5, 1, 2], 'C C C C F C G C', 'klok', 0.32],
+  jungle:     ['C5 E5 D5 G5 E5 A5 G5 C6', [0.75, 0.75, 0.5, 1, 0.75, 0.75, 0.5, 2], 'C C G G C F G C', 'hout', 0.34],
+  piraten:    ['D5 A5 G5 A5 F5 G5 E5 D5', [0.67, 0.33, 0.67, 0.33, 0.67, 0.33, 1, 2], 'Dm Dm C Dm F C Am Dm', 'hout', 0.42],
+  ijs:        ['G5 B5 E6 D6 B5 A5 F#5 G5', [0.5, 0.5, 1, 1, 0.5, 0.5, 1, 2], 'G G Em G G D D G', 'klok', 0.38],
+  tover:      ['C5 E5 F#5 G5 B5 A5 F#5 G5', [0.5, 0.5, 0.5, 1.5, 0.5, 0.5, 1, 2], 'C C D G G D D G', 'klok', 0.38],
+  circus:     ['C5 G5 E5 C6 A5 B5 G5 C6', [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 2], 'C C C F F G G C', 'hout', 0.3],
+  onderwater: ['F5 A5 C6 A5 D6 C6 G5 F5', [1, 1, 1, 2, 1, 1, 1, 3], 'F F F F Dm F C F', 'klok', 0.36],
+  ruimte:     ['C5 G5 D6 E6 B5 C6 G5 C6', [0.5, 0.5, 1, 1, 0.5, 0.5, 1, 2], 'C G G C Em Am G C', 'klok', 0.42],
+  dino:       ['C5 E5 C5 F5 C5 G5 E5 C5', [1, 0.5, 0.5, 0.5, 0.5, 1, 1, 2], 'C C F F C G C C', 'hout', 0.34],
+  vuur:       ['E5 A5 B5 C6 E5 D6 B5 A5', [0.5, 0.5, 0.5, 1, 0.5, 1, 0.5, 2], 'A Am G Am C G G A', 'hout', 0.34],
+};
+const TOONTRAP = { C: 0, 'C#': 1, D: 2, E: 4, F: 5, 'F#': 6, G: 7, A: 9, B: 11 };
+const AKKOORDEN = { C: [0, 4, 7], G: [7, 11, 2], F: [5, 9, 0], D: [2, 6, 9], A: [9, 1, 4],
+  Am: [9, 0, 4], Dm: [2, 5, 9], Em: [4, 7, 11] };
+// een noot als nummer (60 = midden-C), en van nummer naar hertz
+const nootNr = naam => 12 * (+naam.slice(-1) + 1) + TOONTRAP[naam.slice(0, -1)];
+const nootHz = nr => 440 * Math.pow(2, (nr - 69) / 12);
+/* Het liedje van deze wereld, op de lengte van de show. Een ouder kiest vijf,
+   acht of tien vragen: bij vijf valt het midden weg en bij tien begint het
+   wijsje opnieuw, zodat het altijd bij de eerste noot begint en netjes eindigt. */
+function liedVan(wereld, lang) {
+  const keys = Object.keys(LIEDJES);
+  const [noten, tellen, akk, klank, tel] = LIEDJES[wereld.id] || LIEDJES[keys[Math.max(0, WORLDS.indexOf(wereld)) % keys.length]];
+  const nr = noten.split(' ').map(nootNr), ak = akk.split(' ');
+  let welke = nr.map((_, i) => i);
+  if (lang < welke.length) welke = welke.slice(0, lang - 2).concat(welke.slice(-2));
+  while (lang > welke.length) welke = welke.slice(0, Math.min(8, lang - welke.length)).concat(welke);
+  return welke.map(i => ({ nr: nr[i], tel: tellen[i] * tel, akkoord: AKKOORDEN[ak[i]], klank }));
+}
+/* Eén noot van het liedje als rij voor de SFX-tabel: twee tonen van het akkoord
+   vlak onder de noot, dan de noot zelf met een boventoon. `t` is wanneer, `sterk`
+   hoe hard, `lang` hoe lang hij blijft hangen. De noot zelf ligt altijd boven de
+   ondergrens van een tabletluidspreker; het akkoord mag er iets onder zakken. */
+const AKKOORD_ROL = 0.06, AKKOORD_LAAGST = 62;
+function liedNoot(n, t, sterk, lang) {
+  const klok = n.klank === 'klok', duur = lang || (klok ? 0.6 : 0.42), hz = nootHz(n.nr);
+  const onder = [];
+  for (let nr = n.nr - 3; nr >= AKKOORD_LAAGST && onder.length < 2; nr--) if (n.akkoord.includes(nr % 12)) onder.unshift(nr);
+  const rij = onder.map((nr, i) => [nootHz(nr), duur * 0.8, t + i * AKKOORD_ROL, 'sine', 0.085 * sterk]);
+  const s = t + onder.length * AKKOORD_ROL;
+  rij.push([hz, duur, s, 'sine', 0.18 * sterk]);
+  if (klok) rij.push([hz * 2.76, 0.14, s, 'sine', 0.04 * sterk]);
+  else rij.push([hz * 2, 0.12, s, 'sine', 0.045 * sterk], [hz * 4, 0.05, s, 'triangle', 0.04 * sterk]);
+  return rij;
+}
+/* Drie op een rij, een gouden vraag, applaus: dezelfde noot, met een glinster
+   erboven. Zo blijft het liedje heel en is het feest toch te horen. */
+const GLANS_HOOGST = 96;
+function liedGlans(n) {
+  return [12, 19, 24].map((op, i) => [nootHz(n.nr + op > GLANS_HOOGST ? n.nr + op - 12 : n.nr + op), 0.16, 0.2 + i * 0.07, 'sine', 0.06]);
+}
+/* Het hele liedje. Een gemiste som klinkt mee, alleen zachter: het liedje is
+   altijd af. Het duurt een paar tellen en heeft daarom een eigen kraan: wie het
+   eindscherm verlaat, neemt het niet mee naar de kaart (liedStil, zie show). */
+let liedKraan = null;
+function speelLied(lied, uitslag) {
+  let t = 0;
+  const noten = [];
+  lied.forEach((n, i) => {
+    noten.push(...liedNoot(n, t, uitslag[i] === 'mis' ? 0.4 : 1, i === lied.length - 1 ? 1.1 : 0));
+    t += n.tel;
+  });
+  liedStil();
+  playSfx('show.song', { noten, uit: () => {
+    liedKraan = actx.createGain();
+    liedKraan.connect(bus);
+    return liedKraan;
+  } });
+}
+function liedStil() {
+  if (!liedKraan) return;
+  const g = liedKraan.gain; liedKraan = null;
+  try {
+    const t = actx.currentTime;
+    g.setValueAtTime(1, t);
+    g.linearRampToValueAtTime(0, t + 0.15);
   } catch (e) { /* geen audio */ }
 }
 
@@ -399,10 +502,10 @@ function playSfx(naam, opts) {
    bestand aan elkaar geplakt -- zie CLAUDE.md regel 0. */
 function sndClick() { playSfx('tap'); }
 function sndTap() { playSfx('tap.blij'); }
-function sndGood() { playSfx('answer.correct'); }
+function sndGood(n) { playSfx('answer.correct', n && { noten: liedNoot(n, 0, 1) }); }
 function sndWrong() { playSfx('answer.retry'); }
 function sndMis() { playSfx('answer.miss'); }
-function sndStreak() { playSfx('streak'); }
+function sndStreak(n) { playSfx('streak', n && { noten: liedNoot(n, 0, 1).concat(liedGlans(n)) }); }
 function sndCoin() { playSfx('diamond'); }
 function sndAankomst() { playSfx('travel.arrive'); }
 function sndVertrek() { playSfx('travel.depart'); }

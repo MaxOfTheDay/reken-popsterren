@@ -79,6 +79,7 @@ function startLevel(lvl, eigenOvergang) {
         typ: count || naPauze(p) ? [] : themasAan(s).filter(k => typKlaar(p, k)),   // deze thema's eindigen met typen
         lampjes: [],     // sommen waarvan het lampje in deze show aanging, voor het eindscherm
         vlot: [],        // per vraag: vlug geantwoord? -- zie rijVlot
+        lied: liedVan(wl.world, s.perLevel),   // één noot per vraag
         uitslag: [] };   // per vraag: 'goed' | 'hint' | 'mis' -- zie showBalk
   // De kop zegt hetzelfde als de kaart: welke wereld, en de hoeveelste show erin.
   // Hiervoor stond hier de stad uit CITIES -- dan wees de kaart je IJswereld binnen
@@ -1204,7 +1205,8 @@ function antwoordGoed(q, p, btnEl) {
      Stond dat allemaal op 0, dan keek een kind op drie plekken tegelijk en
      stond de beloning er al voordat het antwoord aankwam. Zonder vlucht
      (typmodus, telmodus, beperkte beweging) is vlucht 0 en is alles meteen. */
-  if (encore || q.gold || streakBonus) sndStreak(); else sndGood();
+  const noot = G.lied[G.idx];   // haar volgende noot (zie LIEDJES)
+  if (encore || q.gold || streakBonus) sndStreak(noot); else sndGood(noot);
   /* Het getal hardop, bij élk goed antwoord: "Ja, zes! Goed zo!". In de fases
      waar het kind een gelijke groep aantikt (1, 2, 4) is dit het enige moment
      dat het telwoord bij de hoeveelheid klinkt -- en precies die koppeling
@@ -2198,6 +2200,7 @@ function endLevel(success) {
      show, 240 op de kaart) -- een kind zag diamanten verdwijnen. */
   telNu($('end-diamonds'), p.diamonds - (opbrengst - G.earned));
   eindLicht(G.lampjes);
+  const lied = success && !feest ? G.lied : null, uitslag = G.uitslag;
   const aankomst = eindKomtOp(success);
   telStraks($('end-diamonds'), p.diamonds, aankomst);
   eindWensVul(wens, aankomst);   // het streepje loopt vol als de diamanten landen
@@ -2244,10 +2247,19 @@ function endLevel(success) {
      geluid uit.
 
      Niet als er een wereldfeest volgt: dat leest zijn eigen zin voor, en een
-     nieuwe zin breekt de vorige af. Dan is de wereld het nieuws. */
+     nieuwe zin breekt de vorige af. Dan is de wereld het nieuws.
+
+     En dan haar liedje: na de sterren en de 💎, en na de stem als die praat. Ze
+     danst er nog op. Niet bij een wereldfeest (dat heeft zijn eigen fanfare) en
+     niet bij "Bijna!". */
   if (zin && !feest) {
     const wanneer = !success ? EINDE.mislukt : motionOff() ? STERCEREMONIE.stil : EINDE.beloning;
-    setTimeout(() => { if ($('screen-end').classList.contains('active')) speak(zin); }, wanneer);
+    const staatEr = () => $('screen-end').classList.contains('active');
+    setTimeout(() => {
+      if (!staatEr()) return;
+      if (lied) zegEnDan(zin, {}, Math.max(0, wacht - wanneer), () => { if (staatEr()) speelLied(lied, uitslag); });
+      else speak(zin);
+    }, wanneer);
   }
 }
 /* De klok van het sterrenmoment.

@@ -32,6 +32,7 @@ function show(id) {
   naLanding = null;
   // De begroeting van de kaart hoort bij de kaart -- zie kaartGroetStop.
   if (id !== 'screen-map') kaartGroetStop();
+  if (id !== 'screen-end') liedStil();   // haar liedje hoort bij het eindscherm
   // en die van de sterrenkeuze bij de sterrenkeuze -- zie landingStil.
   if (id !== 'screen-profile') { landingStil(); logoIntroStop(); }
   /* En de vlucht tussen de kaart en Werelden hoort bij die twee. Een tik op de
