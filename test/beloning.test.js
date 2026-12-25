@@ -1224,6 +1224,50 @@ function check(ok, label, detail) {
 
   /* ---- Uitslag ---- */
   check(pageErrors.length === 0, 'geen fouten in de pagina', pageErrors.slice(0, 5).join(' | '));
+  /* ================= T · Haar liedje =================
+     Elk goed antwoord speelt de noot van zijn vraag, en na de sterren klinkt het
+     hele liedje. Wie weggaat neemt het niet mee. */
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await cacheFonts(ctx);
+    const page = await ctx.newPage();
+    page.on('pageerror', e => pageErrors.push('PAGEERROR ' + e.message));
+    await page.goto(APP_URL + '&demo&star=p1');
+    await page.waitForFunction(() => typeof startLevel === 'function');
+    await page.evaluate(() => {
+      const echt = playSfx; window.__klank = []; window.__liedjes = 0;
+      playSfx = (naam, o) => { __klank.push([naam, o && o.noten ? o.noten.length : 0]); if (naam === 'show.song') __liedjes++; echt(naam, o); };
+      db.sound = true;
+    });
+    const laatste = (goed, lvl) => page.evaluate(([goed, lvl]) => {
+      const p = P(); Object.assign(p.settings, { ops: ['+', '-'], track: 'math', mode: 'kies' });
+      if (lvl) { p.level = lvl; for (let i = 1; i < lvl; i++) p.stars[i] = p.stars[i] || 3; }
+      __klank.length = 0; __liedjes = 0;
+      startLevel(p.level); G.goldIdx = -1; G.idx = G.total - 1;
+      G.qs[G.idx] = { tmpl: '8 + 5 = @', ans: 13, op: '+', kind: 'classic', brug: true }; renderQuestion();
+      const lang = G.lied.length === G.total;
+      if (goed) submitAnswer(13, null);
+      endLevel(goed);
+      return { lang, noot: (__klank.find(k => k[0] === 'answer.correct') || [])[1] || 0 };
+    }, [goed, lvl]);
+    const r = await laatste(true);
+    check(r.lang && r.noot >= 3, 'T · een goed antwoord speelt de noot van haar liedje, met een akkoord', JSON.stringify(r));
+    await page.waitForFunction(() => __liedjes === 1, null, { timeout: 15000 });
+    const volgorde = await page.evaluate(() => { const n = __klank.map(k => k[0]); return n.lastIndexOf('star.land') < n.indexOf('show.song') && !!liedKraan; });
+    check(volgorde, 'T · het hele liedje komt na de sterren', '');
+    const weg = await page.evaluate(() => { goMap(); return liedKraan === null; });
+    check(weg, 'T · en stopt als ze het eindscherm verlaat', String(weg));
+    const stil = [];
+    for (const [goed, lvl] of [[false, 0], [true, 8]]) {
+      await laatste(goed, lvl);
+      if (lvl) await page.waitForFunction(() => __klank.some(k => k[0] === 'celebrate.major'), null, { timeout: 15000 });
+      else await page.waitForTimeout(3000);   // vast: er hoort niets te komen
+      stil.push(await page.evaluate(() => __liedjes));
+    }
+    check(stil.join() === '0,0', 'T · niet bij "Bijna!", en bij een wereldfeest speelt de fanfare', stil.join());
+    await ctx.close();
+  }
+
   await browser.close();
 
   const namen = Object.keys(counts).sort();

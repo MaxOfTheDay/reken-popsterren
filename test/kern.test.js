@@ -2827,6 +2827,46 @@ zaak('LZ', () => {
   check(!app.run('laatPlaat')({ kind: 'missing', op: '+', tmpl: '8 + @ = 13', ans: 5 }), 'LZ · zoek het getal krijgt geen plaatje', '');
 });
 
+/* LD · Haar liedje (LIEDJES). Het wijsje past op elke lengte van de show, en de
+   noot zelf is op een tablet te horen. */
+zaak('LD', () => {
+  const app = laadApp();
+  const WORLDS = app.run('WORLDS'), LIEDJES = app.run('LIEDJES'), liedVan = app.run('liedVan');
+  const liedNoot = app.run('liedNoot'), nootHz = app.run('nootHz');
+  const zonder = WORLDS.filter(w => !LIEDJES[w.id]).map(w => w.id);
+  check(!zonder.length, 'LD · elke wereld heeft een eigen liedje', zonder.join());
+  check(new Set(Object.values(LIEDJES).map(l => l[0])).size === Object.keys(LIEDJES).length, 'LD · en geen twee zijn hetzelfde', '');
+  const fout = [];
+  for (const w of WORLDS) {
+    const heel = liedVan(w, 8), nrs = l => l.map(n => n.nr).join();
+    const einde = heel[7];
+    if (einde.nr % 12 !== einde.akkoord[0]) fout.push(w.id + ' eindigt niet op de grondtoon');
+    for (const lang of [5, 8, 10]) {
+      const l = liedVan(w, lang);
+      if (l.length !== lang || l[0].nr !== heel[0].nr || nrs(l.slice(-2)) !== nrs(heel.slice(-2))) fout.push(w.id + ' past niet op ' + lang);
+      const duur = l.reduce((t, n) => t + n.tel, 0);
+      if (!(duur > 1 && duur < 6)) fout.push(`${w.id} duurt ${duur.toFixed(1)} s bij ${lang}`);
+      for (const n of l) {
+        const rij = liedNoot(n, 0, 1), luidst = rij.reduce((a, b) => b[4] > a[4] ? b : a);
+        if (!rij.every(r => r.length === 5 && r[0] > 280 && r[1] > 0 && r[2] >= 0 && r[4] > 0)) fout.push(w.id + ' heeft een kapotte noot');
+        if (Math.abs(luidst[0] - nootHz(n.nr)) > 0.01 || luidst[0] < 380) fout.push(w.id + ': het akkoord overstemt de noot');
+      }
+    }
+  }
+  check(!fout.length, 'LD · elk liedje past op vijf, acht en tien vragen, eindigt op zijn grondtoon en is te horen', fout.join(' | '));
+  check(liedVan({ id: 'nieuw' }, 8).length === 8, 'LD · een wereld zonder liedje leent er een', '');
+
+  const g = metGeluid();
+  g.run("speelLied(liedVan(WORLDS[0], 8), ['goed', 'goed', 'mis', 'goed', 'hint', 'goed', 'goed', 'goed']);");
+  const st = geluidsStand(g), kraan = st.gains.find((x, i) => i && x.uit === st.gains[0]);
+  check(st.osc.length > 8 && st.osc.every(o => o.uit.uit === kraan), 'LD · het hele liedje hangt aan zijn eigen kraan', '');
+  const hard = hz => st.osc.filter(o => Math.abs(o.frequency.value - hz) < 0.01).map(o => o.uit.beurten[1][1]);
+  const [mis, goed] = hard(nootHz(79)).filter(v => v > 0.05).sort((a, b) => a - b);
+  check(mis < goed / 2, 'LD · een gemiste som klinkt mee, maar zachter', JSON.stringify([mis, goed]));
+  g.run('liedStil()');
+  check(kraan.beurten.some(b => b[0] === 'recht' && b[1] === 0), 'LD · en wie weggaat, draait hem dicht', '');
+});
+
 /* GF · Het geheugen per som (onthoudFeit) en de zachte eerste show na een pauze.
    Vastzitten gaat per dag en niet per keer; en wie lang wegbleef begint met wat
    ze kende. */
