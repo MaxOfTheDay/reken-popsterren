@@ -126,11 +126,18 @@ document.addEventListener('pointerdown', audioWakker, { passive: true });
    Dus wekken we óók op het loslaten, en kijken we een seconde na een tik of hij
    loopt. Zo niet: één keer een nieuwe (audioNieuw, dezelfde als audioHerstel
    doet), die bij de volgende tik gewekt wordt. Blijft ook die liggen, dan één
-   briefje "klank: ..." voor de zondagrapportage -- meer kan een webpagina niet. */
+   briefje "klank: ..." voor de zondagrapportage -- meer kan een webpagina niet.
+
+   Wekken mag op alles, oordelen alleen na een echte tik of toets. Een veeg eindigt
+   ook in een touchend, maar is voor een browser geen toestemming om geluid te
+   maken: de context blijft dan terecht liggen, en is niet stuk. Kijk hier niet
+   naar isTrusted: bij elke knop is de klik er een van "Elke tik telt", en die van
+   de browser wordt daar ingeslikt. */
 const AUDIO_TIK_KIJK = 1000;
 let audioTikKlok = null, audioNieuwKeer = 0;
-function audioNaTik() {
+function audioNaTik(e) {
   audioWakker();
+  if (e.type === 'touchend') return;
   if (!actx || !db.sound || audioTikKlok) return;
   const ctx = actx;   // de context van deze tik; is hij intussen vervangen, dan is dat al gebeurd
   audioTikKlok = setTimeout(() => {

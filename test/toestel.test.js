@@ -210,6 +210,17 @@ RIJEN['klank blijft liggen'] = async browser => {
   });
   await pg.evaluate(TELSTER);
   await pg.evaluate(() => audioBus());
+  // een veeg is geen toestemming voor geluid: dan is een stille context niet stuk
+  const los = await pg.evaluate(() => { window.__los = 0; addEventListener('touchend', () => window.__los++, true); return window.__contexten; });
+  const cdp = await ctx.newCDPSession(pg);
+  for (let v = 0; v < 2; v++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 500 }] });
+    for (let y = 480; y >= 300; y -= 30) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await pg.waitForTimeout(1300);
+  }
+  const veeg = await pg.evaluate(() => ({ los: window.__los, n: window.__contexten, meld: window.__meld }));
+  check(veeg.los === 2 && veeg.n === los && !veeg.meld.some(m => /^klank: /.test(m)), 'klank blijft liggen: na alleen vegen geen nieuwe context en geen briefje', JSON.stringify(veeg));
   await tik(pg, '.tour-stop.next');
   await pg.waitForTimeout(1300);
   const eerst = await pg.evaluate(() => window.__contexten);
