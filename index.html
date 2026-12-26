@@ -17601,10 +17601,17 @@ document.addEventListener('pointerdown', audioWakker, { passive: true });
 
 
 
+
+
+
+
+
+
 const AUDIO_TIK_KIJK = 1000;
 let audioTikKlok = null, audioNieuwKeer = 0;
-function audioNaTik() {
+function audioNaTik(e) {
   audioWakker();
+  if (e.type === 'touchend') return;
   if (!actx || !db.sound || audioTikKlok) return;
   const ctx = actx;
   audioTikKlok = setTimeout(() => {
